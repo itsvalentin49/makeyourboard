@@ -29,8 +29,6 @@ import { ENCLOSURE_SIZING_BRANDS } from "@/utils/enclosureSizing";
 import { resolveCustomPedalLayout, getPedalHardwareGeometry, getPedalJackGeometry, parsePedalJackLocations } from "@/utils/customPedalLayout";
 
 const HELP_ENABLED = false;
-const SIGNAL_ROUTING_ENABLED =
-  process.env.NODE_ENV === "development";
 
 type AnyRow = Record<string, any>;
 
@@ -1676,7 +1674,7 @@ export default function BoardCanvas({
     () => signalPath ?? getOrderedSignalConnections(signalOrder),
     [signalPath, signalOrder]
   );
-  const routingVisible = SIGNAL_ROUTING_ENABLED && showSignalCables && !replacementPreview;
+  const routingVisible = showSignalCables && !replacementPreview;
   const draggedCablePedalId = draggingPedalId.current;
   const cableDragX = lastRenderedPos.current?.x;
   const cableDragY = lastRenderedPos.current?.y;
@@ -2539,7 +2537,6 @@ ${isMobile
                 setShowExportPanel(false);
                 setShowList(false);
               }}
-              signalRoutingEnabled={SIGNAL_ROUTING_ENABLED}
               showSignalCables={showSignalCables}
               setShowSignalCables={visible => {
                 const projectId = activeProjectId ?? null;

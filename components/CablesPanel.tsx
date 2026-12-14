@@ -19,7 +19,6 @@ type Props = {
     showCableMenu: boolean;
     onToggleCableMenu: () => void;
 
-    signalRoutingEnabled: boolean;
     showSignalCables: boolean;
     setShowSignalCables: (visible: boolean) => void;
 
@@ -145,7 +144,6 @@ export default function CablesPanel({
     showCableMenu,
     onToggleCableMenu,
 
-    signalRoutingEnabled,
     showSignalCables,
     setShowSignalCables,
     showJacksMargin,
@@ -519,52 +517,50 @@ export default function CablesPanel({
                         </section>
 
                         {/* SIGNAL ROUTING */}
-                        {signalRoutingEnabled && (
-                            <section className="min-w-0 rounded-xl bg-zinc-950 p-3">
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={showSignalCables}
-                                    onClick={() => setShowSignalCables(!showSignalCables)}
-                                    className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
-                                >
-                                    <span className="min-w-0 text-[14px] font-semibold normal-case">
-                                        {t("cables.signalRouting")}
-                                    </span>
+                        <section className="min-w-0 rounded-xl bg-zinc-950 p-3">
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={showSignalCables}
+                                onClick={() => setShowSignalCables(!showSignalCables)}
+                                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                            >
+                                <span className="min-w-0 text-[14px] font-semibold normal-case">
+                                    {t("cables.signalRouting")}
+                                </span>
 
-                                    <PanelSwitch checked={showSignalCables} />
-                                </button>
+                                <PanelSwitch checked={showSignalCables} />
+                            </button>
 
-                                <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">
-                                    {t("cables.signalRoutingDescription")}
-                                </p>
-                                {showSignalCables && (
-                                    <div className="mt-3 grid gap-2">
-                                        <button
-                                            type="button"
-                                            className="min-h-9 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:enabled:bg-blue-700 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
-                                            disabled={signalPath === undefined}
-                                            onClick={() => onSignalPathChange(undefined)}
-                                        >
-                                            {t("cables.resetRouting")}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="min-h-9 rounded-md border border-zinc-700 px-3 py-2 text-xs font-semibold hover:enabled:bg-zinc-800 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
-                                            disabled={signalPath === undefined ? signalOrder.length < 2 : signalPath.length === 0}
-                                            onClick={() => onSignalPathChange([])}
-                                        >
-                                            {t("cables.clearRouting")}
-                                        </button>
-                                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-zinc-400">
-                                            <li>{renderCableHint(t("cables.connectHint"))}</li>
-                                            <li>{renderCableHint(t("cables.replaceConnectionHint"))}</li>
-                                            <li>{renderCableHint(t("cables.disconnectHint"))}</li>
-                                        </ul>
-                                    </div>
-                                )}
-                            </section>
-                        )}
+                            <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">
+                                {t("cables.signalRoutingDescription")}
+                            </p>
+                            {showSignalCables && (
+                                <div className="mt-3 grid gap-2">
+                                    <button
+                                        type="button"
+                                        className="min-h-9 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:enabled:bg-blue-700 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
+                                        disabled={signalPath === undefined}
+                                        onClick={() => onSignalPathChange(undefined)}
+                                    >
+                                        {t("cables.resetRouting")}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="min-h-9 rounded-md border border-zinc-700 px-3 py-2 text-xs font-semibold hover:enabled:bg-zinc-800 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
+                                        disabled={signalPath === undefined ? signalOrder.length < 2 : signalPath.length === 0}
+                                        onClick={() => onSignalPathChange([])}
+                                    >
+                                        {t("cables.clearRouting")}
+                                    </button>
+                                    <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-zinc-400">
+                                        <li>{renderCableHint(t("cables.connectHint"))}</li>
+                                        <li>{renderCableHint(t("cables.replaceConnectionHint"))}</li>
+                                        <li>{renderCableHint(t("cables.disconnectHint"))}</li>
+                                    </ul>
+                                </div>
+                            )}
+                        </section>
 
                     </div>
                 </div>
