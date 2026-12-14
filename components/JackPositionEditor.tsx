@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import type { PointerEvent } from "react";
 
 import {
@@ -27,7 +27,9 @@ import {
     CONNECTOR_LABELS,
     createConnector,
     getConnectorPoint,
+    getAudioInputs,
     getConnectorColor,
+    getCompactConnectorLabel,
     getConnectorLabel,
     getDefaultConnectorFormat,
     parseConnectors,
@@ -41,6 +43,7 @@ import type {
     ConnectorChannel,
 } from "@/utils/connectors";
 
+import reviewedPedalIds from "@/utils/jackReviewPedalIds.json";
 import styles from "./JackPositionEditor.module.css";
 
 /* =========================================================
@@ -58,6 +61,7 @@ export type CalibrationPedal = {
     photo?: string | null;
     connectors?: unknown;
     connectors_verified?: boolean;
+    year?: string | null;
 };
 
 type Props = {
@@ -76,25 +80,77 @@ type Props = {
     ) => Promise<void>;
 };
 
-type Filter =
-    | "all"
-    | "unverified"
-    | "verified";
+const STATUS_LABELS = {
+    verified: "Verified (green)",
+    reviewed: "Awaiting validation (orange)",
+    pending: "Not reviewed (black)",
+};
+
+type Status = keyof typeof STATUS_LABELS;
+type Filter = Status | "all";
+type SortOrder = "alphabetical" | "newest" | "oldest";
 
 /* =========================================================
    CALIBRATION STATUS
    ========================================================= */
 
-function getStatus(pedal: CalibrationPedal) {
-    return pedal.connectors_verified === true &&
-        parseConnectors(pedal.connectors) !== null
-        ? "verified"
-        : "unverified";
+const reviewedPedals = new Set(reviewedPedalIds);
+
+function getStatus(pedal: CalibrationPedal): Status {
+    const wasReviewed = reviewedPedals.has(String(pedal.id));
+    const verified = pedal.connectors_verified === true;
+    const connectors = verified || wasReviewed
+        ? parseConnectors(pedal.connectors)
+        : null;
+
+    if (verified && connectors) return "verified";
+    return wasReviewed && connectors?.length ? "reviewed" : "pending";
+}
+
+function matchesStatusFilter(status: Status, filter: Filter) {
+    return filter === "all" || status === filter;
+}
+
+function StatusFilterOptions() {
+    return (
+        <>
+            <option value="all">All pedals</option>
+            {Object.entries(STATUS_LABELS).map(([status, label]) => (
+                <option key={status} value={status}>{label}</option>
+            ))}
+        </>
+    );
+}
+
+function ConnectorStatusDot({ status }: { status: Status }) {
+    const label = STATUS_LABELS[status];
+
+    return <span className={styles.statusDot} data-status={status} role="img" aria-label={label} title={label} />;
 }
 
 /* =========================================================
    MAIN COMPONENT
    ========================================================= */
+
+const DEFAULT_PREVIEW_ZOOM = { scale: 1, x: 0, y: 0 };
+
+function zoomPreview(
+    current: typeof DEFAULT_PREVIEW_ZOOM,
+    delta: number,
+    x: number,
+    y: number
+) {
+    const scale = Math.min(4, Math.max(1, current.scale * Math.exp(-delta * 0.002)));
+    if (scale === current.scale) return current;
+    if (scale === 1) return DEFAULT_PREVIEW_ZOOM;
+
+    const ratio = scale / current.scale;
+    return {
+        scale,
+        x: x - (x - current.x) * ratio,
+        y: y - (y - current.y) * ratio,
+    };
+}
 
 export default function JackPositionEditor({
     pedals,
@@ -103,6 +159,7 @@ export default function JackPositionEditor({
 }: Props) {
     const [query, setQuery] = useState("");
     const [filter, setFilter] = useState<Filter>("all");
+    const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
 
     const [selectedPedal, setSelectedPedal] =
         useState<CalibrationPedal | null>(null);
@@ -119,6 +176,15 @@ export default function JackPositionEditor({
     const [message, setMessage] = useState("");
     const [copyFeedback, setCopyFeedback] = useState(false);
     const [pasteFeedback, setPasteFeedback] = useState(false);
+    const [saveFeedback, setSaveFeedback] = useState(false);
+    const [bulkFeedback, setBulkFeedback] = useState<number | null>(null);
+    const [previewZoom, setPreviewZoom] = useState(DEFAULT_PREVIEW_ZOOM);
+
+    useEffect(() => {
+        if (!saveFeedback) return;
+        const timer = window.setTimeout(() => setSaveFeedback(false), 1500);
+        return () => window.clearTimeout(timer);
+    }, [saveFeedback]);
 
     useEffect(() => {
         if (!copyFeedback) return;
@@ -142,10 +208,17 @@ export default function JackPositionEditor({
         return () => window.clearTimeout(timer);
     }, [pasteFeedback]);
 
+    useEffect(() => {
+        if (bulkFeedback === null) return;
+        const timer = window.setTimeout(() => setBulkFeedback(null), 1500);
+        return () => window.clearTimeout(timer);
+    }, [bulkFeedback]);
+
     const [darkMode, setDarkMode] = useState(true);
 
     const [bulkOpen, setBulkOpen] = useState(false);
     const [bulkQuery, setBulkQuery] = useState("");
+    const [bulkFilter, setBulkFilter] = useState<Filter>("all");
     const [bulkSameBrand, setBulkSameBrand] = useState(true);
     const [bulkSameSize, setBulkSameSize] = useState(true);
 
@@ -178,6 +251,153 @@ export default function JackPositionEditor({
         useState<PedalConnector[] | null>(null);
 
     const previewRef = useRef<HTMLDivElement>(null);
+    const viewportRef = useRef<HTMLDivElement>(null);
+    const [isPanningPreview, setIsPanningPreview] = useState(false);
+    const previewGesture = useRef<{
+        pointerId: number;
+        x: number;
+        y: number;
+        startedOnPedal: boolean;
+        moved: boolean;
+    } | null>(null);
+    const hasPreview = selectedPedal !== null;
+
+    useEffect(() => {
+        const viewport = viewportRef.current;
+        if (!viewport) return;
+
+        const onWheel = (event: WheelEvent) => {
+            if (!event.deltaY || event.ctrlKey || event.metaKey) return;
+            event.preventDefault();
+
+            const rect = viewport.getBoundingClientRect();
+            const x = event.clientX - rect.left - rect.width / 2;
+            const y = event.clientY - rect.top - rect.height / 2;
+            const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? rect.height : 1;
+            setPreviewZoom(current => zoomPreview(current, event.deltaY * unit, x, y));
+        };
+
+        viewport.addEventListener("wheel", onWheel, { passive: false });
+        return () => viewport.removeEventListener("wheel", onWheel);
+    }, [hasPreview]);
+
+    useLayoutEffect(() => {
+        const preview = previewRef.current;
+        if (!preview) return;
+
+        let frame = 0;
+
+        const arrangeLabels = () => {
+            const labels = Array.from(
+                preview.querySelectorAll<HTMLElement>(
+                    `.${styles.markerLabel}`
+                )
+            );
+
+            // Reset all offsets before measuring.
+            labels.forEach(label => {
+                label.style.translate = "0px 0px";
+                label.style.removeProperty("--jack-label-offset");
+            });
+
+            const placed: Array<{
+                left: number;
+                right: number;
+                top: number;
+                bottom: number;
+            }> = [];
+
+            // Process labels in their physical order.
+            const sorted = labels.sort((a, b) => {
+                const markerA = a.parentElement?.getBoundingClientRect();
+                const markerB = b.parentElement?.getBoundingClientRect();
+
+                if (!markerA || !markerB) return 0;
+
+                const sideA = a.dataset.side ?? "Top";
+                const sideB = b.dataset.side ?? "Top";
+
+                const priority = (side: string) =>
+                    side === "Top" ? 0 :
+                        side === "Down" ? 1 :
+                            side === "L" ? 2 : 3;
+
+                if (sideA !== sideB) {
+                    return priority(sideA) - priority(sideB);
+                }
+
+                return sideA === "Top" || sideA === "Down"
+                    ? markerA.left - markerB.left
+                    : markerA.top - markerB.top;
+            });
+
+            const horizontalGap = 4 * previewZoom.scale;
+            const verticalGap = 4 * previewZoom.scale;
+
+            for (const label of sorted) {
+                const rect = label.getBoundingClientRect();
+                const side = label.dataset.side ?? "Top";
+
+                for (let level = 0; level < 30; level++) {
+                    let dx = 0;
+                    let dy = 0;
+
+                    const distance = level * (
+                        (side === "Top" || side === "Down")
+                            ? rect.height + verticalGap
+                            : rect.width + horizontalGap
+                    );
+
+                    if (side === "Top") {
+                        dy = -distance;
+                    } else if (side === "Down") {
+                        dy = distance;
+                    } else if (side === "L") {
+                        dx = -distance;
+                    } else {
+                        dx = distance;
+                    }
+
+                    const candidate = {
+                        left: rect.left + dx,
+                        right: rect.right + dx,
+                        top: rect.top + dy,
+                        bottom: rect.bottom + dy,
+                    };
+
+                    const collision = placed.some(other =>
+                        candidate.left < other.right + horizontalGap &&
+                        candidate.right > other.left - horizontalGap &&
+                        candidate.top < other.bottom + verticalGap &&
+                        candidate.bottom > other.top - verticalGap
+                    );
+
+                    if (!collision) {
+                        const scale = previewZoom.scale;
+                        label.style.translate = `${dx / scale}px ${dy / scale}px`;
+                        label.style.setProperty("--jack-label-offset", `${distance / scale}px`);
+                        placed.push(candidate);
+                        break;
+                    }
+                }
+            }
+        };
+
+        const schedule = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(arrangeLabels);
+        };
+
+        const observer = new ResizeObserver(schedule);
+        observer.observe(preview);
+
+        schedule();
+
+        return () => {
+            cancelAnimationFrame(frame);
+            observer.disconnect();
+        };
+    }, [connectors, selectedPedal, previewZoom.scale]);
 
     const draggingId = useRef<string | null>(null);
 
@@ -185,19 +405,50 @@ export default function JackPositionEditor({
        FILTERS
        ========================================================= */
 
-    const filteredPedals = pedals.filter(pedal => {
-        const searchable =
-            `${pedal.brand} ${pedal.name}`.toLowerCase();
+    const pedalStatuses = useMemo(
+        () => new Map(pedals.map(pedal => [pedal.id, getStatus(pedal)])),
+        [pedals]
+    );
 
-        const matchesQuery = searchable.includes(
-            query.trim().toLowerCase()
-        );
+    const filteredPedals = pedals
+        .filter(pedal => {
+            const searchable =
+                `${pedal.brand} ${pedal.name}`.toLowerCase();
 
-        const matchesFilter =
-            filter === "all" || getStatus(pedal) === filter;
+            const matchesQuery = searchable.includes(
+                query.trim().toLowerCase()
+            );
 
-        return matchesQuery && matchesFilter;
-    });
+            const matchesFilter =
+                matchesStatusFilter(pedalStatuses.get(pedal.id) ?? "pending", filter);
+
+            return matchesQuery && matchesFilter;
+        })
+        .sort((a, b) => {
+            const alphabetical =
+                a.brand.localeCompare(b.brand) ||
+                a.name.localeCompare(b.name);
+
+            if (sortOrder === "alphabetical") {
+                return alphabetical;
+            }
+
+            const dateA = a.year ?? "";
+            const dateB = b.year ?? "";
+
+            // Products without a date always appear last.
+            if (!dateA && !dateB) return alphabetical;
+            if (!dateA) return 1;
+            if (!dateB) return -1;
+
+            const difference = dateA.localeCompare(dateB);
+
+            return (
+                sortOrder === "newest"
+                    ? -difference
+                    : difference
+            ) || alphabetical;
+        });
 
     const selectedIndex = filteredPedals.findIndex(
         pedal => pedal.id === selectedPedal?.id
@@ -215,6 +466,9 @@ export default function JackPositionEditor({
         const data = parseConnectors(pedal.connectors) ?? [];
 
         setSelectedPedal(pedal);
+        setPreviewZoom(DEFAULT_PREVIEW_ZOOM);
+        setSaveFeedback(false);
+        setBulkFeedback(null);
         setConnectors(structuredClone(data));
         setActiveId(data[0]?.id ?? null);
         setDirty(false);
@@ -284,16 +538,14 @@ export default function JackPositionEditor({
                 );
             }
 
-            const inputs = previous.filter(
-                connector => connector.type === "input"
-            );
+            const inputs = getAudioInputs(previous);
 
             const outputs = previous.filter(
                 connector => connector.type === "output"
             );
 
             const linkedConnector =
-                current.type === "input"
+                inputs.includes(current)
                     ? outputs[0]
                     : current.type === "output"
                         ? inputs[0]
@@ -355,7 +607,7 @@ export default function JackPositionEditor({
 
     function addConnector(
         type: ConnectorType = "input",
-        side: ConnectorSide = "R",
+        side: ConnectorSide = "Top",
         position = 50,
         channel: ConnectorChannel | null = null
     ) {
@@ -374,6 +626,20 @@ export default function JackPositionEditor({
         setActiveId(connector.id);
         setDirty(true);
 
+    }
+
+    function duplicateConnector(connector: PedalConnector) {
+        if (saving) return;
+
+        const copy = { ...structuredClone(connector), id: crypto.randomUUID() };
+        setConnectors(previous => {
+            const index = previous.findIndex(item => item.id === connector.id);
+            if (index === -1) return previous;
+
+            return [...previous.slice(0, index + 1), copy, ...previous.slice(index + 1)];
+        });
+        setActiveId(copy.id);
+        setDirty(true);
     }
 
     /* =========================================================
@@ -507,19 +773,46 @@ export default function JackPositionEditor({
        PLACE CONNECTOR
        ========================================================= */
 
-    function handlePreviewPointerDown(
-        event: PointerEvent<HTMLDivElement>
-    ) {
-        if (!activeId || saving) return;
+    function handlePreviewPointerDown(event: PointerEvent<HTMLDivElement>) {
+        if (!event.isPrimary || event.button !== 0 || previewGesture.current) return;
 
-        const point = getPointerPosition(
-            event.clientX,
-            event.clientY
-        );
+        previewGesture.current = {
+            pointerId: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            startedOnPedal: previewRef.current?.contains(event.target as Node) ?? false,
+            moved: false,
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+    }
 
-        if (!point) return;
+    function handlePreviewPointerMove(event: PointerEvent<HTMLDivElement>) {
+        const gesture = previewGesture.current;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
 
-        updateConnector(activeId, point);
+        const dx = event.clientX - gesture.x;
+        const dy = event.clientY - gesture.y;
+        if (!gesture.moved && Math.hypot(dx, dy) < 4) return;
+
+        if (!gesture.moved) {
+            gesture.moved = true;
+            setIsPanningPreview(true);
+        }
+        gesture.x = event.clientX;
+        gesture.y = event.clientY;
+        setPreviewZoom(current => ({ ...current, x: current.x + dx, y: current.y + dy }));
+    }
+
+    function handlePreviewPointerEnd(event: PointerEvent<HTMLDivElement>) {
+        const gesture = previewGesture.current;
+        if (!gesture || gesture.pointerId !== event.pointerId) return;
+
+        previewGesture.current = null;
+        setIsPanningPreview(false);
+        if (event.type !== "pointerup" || gesture.moved || !gesture.startedOnPedal || !activeId || saving) return;
+
+        const point = getPointerPosition(gesture.x, gesture.y);
+        if (point) updateConnector(activeId, point);
     }
 
     /* =========================================================
@@ -643,6 +936,7 @@ export default function JackPositionEditor({
         if (!selectedPedal || saving) return;
 
         setSaving(true);
+        setSaveFeedback(false);
         setMessage("");
 
         const nextPedal =
@@ -656,11 +950,12 @@ export default function JackPositionEditor({
             );
 
             setDirty(false);
-            setMessage("Connectors saved.");
 
             if (next && nextPedal) {
                 loadPedal(nextPedal);
             }
+
+            setSaveFeedback(true);
         } catch (error) {
             console.error(error);
             setMessage("Unable to save connectors.");
@@ -674,7 +969,7 @@ export default function JackPositionEditor({
        BULK CALIBRATION
        ========================================================= */
 
-    const bulkCandidates = pedals.filter(pedal => {
+    const bulkCandidates = (bulkOpen ? pedals : []).filter(pedal => {
         if (!selectedPedal) return false;
 
         if (pedal.id === selectedPedal.id) {
@@ -710,7 +1005,10 @@ export default function JackPositionEditor({
         }
 
         return true;
-    });
+    }).map(pedal => ({ pedal, status: pedalStatuses.get(pedal.id) ?? "pending" }))
+        .filter(({ status }) => matchesStatusFilter(status, bulkFilter))
+        .sort((a, b) => Number(a.status === "verified") - Number(b.status === "verified"))
+        .map(({ pedal }) => pedal);
 
     function openBulkEditor() {
         if (!selectedPedal || !connectors.length || saving) {
@@ -723,10 +1021,12 @@ export default function JackPositionEditor({
         }
 
         setBulkQuery("");
+        setBulkFilter("all");
         setBulkSameBrand(true);
         setBulkSameSize(true);
         setBulkIds([]);
         setMessage("");
+        setBulkFeedback(null);
         setBulkOpen(true);
     }
 
@@ -758,15 +1058,32 @@ export default function JackPositionEditor({
         setSaving(true);
 
         try {
+            // Include the currently edited pedal.
+            const idsToSave = [
+                selectedPedal.id,
+                ...bulkIds.filter(id => id !== selectedPedal.id),
+            ];
+
             await onSaveMultiple(
-                bulkIds,
+                idsToSave,
                 connectors,
                 true
             );
 
-            setMessage(
-                `Connectors applied to ${bulkIds.length} pedals.`
+            // The current pedal is now saved and verified.
+            setSelectedPedal(previous =>
+                previous
+                    ? {
+                        ...previous,
+                        connectors: structuredClone(connectors),
+                        connectors_verified: true,
+                    }
+                    : previous
             );
+
+            setDirty(false);
+
+            setBulkFeedback(idsToSave.length);
 
             setBulkOpen(false);
             setBulkIds([]);
@@ -832,9 +1149,7 @@ export default function JackPositionEditor({
                 </button>
 
                 <span className={styles.counter}>
-                    {pedals.filter(
-                        pedal => getStatus(pedal) === "verified"
-                    ).length}
+                    {[...pedalStatuses.values()].filter(status => status === "verified").length}
                     {" / "}
                     {pedals.length} verified
                 </span>
@@ -859,15 +1174,31 @@ export default function JackPositionEditor({
 
                     <select
                         className={styles.select}
+                        aria-label="Verification status"
                         value={filter}
                         onChange={event =>
                             setFilter(event.target.value as Filter)
                         }
                     >
-                        <option value="all">All Pedals</option>
-                        <option value="unverified">Not verified</option>
-                        <option value="verified">Verified</option>
+                        <StatusFilterOptions />
                     </select>
+
+                    <select
+                        className={styles.select}
+                        aria-label="Sort pedals"
+                        value={sortOrder}
+                        onChange={event =>
+                            setSortOrder(event.target.value as SortOrder)
+                        }
+                    >
+                        <option value="newest">Newest first</option>
+                        <option value="alphabetical">Alphabetical (A–Z)</option>
+                        <option value="oldest">Oldest first</option>
+                    </select>
+
+                    <p className={styles.resultCount} role="status">
+                        {filteredPedals.length} {filteredPedals.length === 1 ? "result" : "results"}
+                    </p>
 
                     <div className={styles.productList}>
                         {filteredPedals.map(pedal => (
@@ -886,10 +1217,7 @@ export default function JackPositionEditor({
                                     <strong>{pedal.name}</strong>
                                 </span>
 
-                                <span
-                                    className={styles.statusDot}
-                                    data-status={getStatus(pedal)}
-                                />
+                                <ConnectorStatusDot status={pedalStatuses.get(pedal.id) ?? "pending"} />
                             </button>
                         ))}
                     </div>
@@ -916,7 +1244,6 @@ export default function JackPositionEditor({
                                     {selectedPedal.depth} mm
                                 </span>
                             </div>
-
                             <div className={styles.navigation}>
                                 <button
                                     type="button"
@@ -948,7 +1275,16 @@ export default function JackPositionEditor({
                             <section className={styles.previewPanel}>
                                 <h3>Connector positions</h3>
 
-                                <div className={styles.previewArea}>
+                                <div
+                                    ref={viewportRef}
+                                    className={styles.previewArea}
+                                    data-panning={isPanningPreview}
+                                    onPointerDown={handlePreviewPointerDown}
+                                    onPointerMove={handlePreviewPointerMove}
+                                    onPointerUp={handlePreviewPointerEnd}
+                                    onPointerCancel={handlePreviewPointerEnd}
+                                    onLostPointerCapture={handlePreviewPointerEnd}
+                                >
                                     <div
                                         ref={previewRef}
                                         className={styles.pedalPreview}
@@ -956,8 +1292,9 @@ export default function JackPositionEditor({
                                             width: `min(${previewWidth}px, calc(100cqh * ${ratio}))`,
                                             maxWidth: "100%",
                                             aspectRatio: ratio,
+                                            transform: previewZoom === DEFAULT_PREVIEW_ZOOM ? undefined :
+                                                `translate(${previewZoom.x}px, ${previewZoom.y}px) scale(${previewZoom.scale})`,
                                         }}
-                                        onPointerDown={handlePreviewPointerDown}
                                     >
                                         {image ? (
                                             <img
@@ -974,6 +1311,9 @@ export default function JackPositionEditor({
                                         {connectors.map(connector => {
                                             const point =
                                                 getConnectorPoint(connector);
+                                            const label = connector.type === "headphones"
+                                                ? connector.label.replace(/^Phones Stereo(?= \/|$)/, "Phones")
+                                                : connector.label;
 
                                             return (
                                                 <button
@@ -990,8 +1330,8 @@ export default function JackPositionEditor({
                                                             connector.type
                                                         ),
                                                     }}
-                                                    title={connector.label}
-                                                    aria-label={connector.label}
+                                                    title={label}
+                                                    aria-label={label}
                                                     onPointerDown={event =>
                                                         handleDragStart(
                                                             event,
@@ -1009,18 +1349,15 @@ export default function JackPositionEditor({
                                                         className={styles.markerLabel}
                                                         data-side={connector.side}
                                                     >
-                                                        {connector.label}
+                                                        {connector.side === "Top" || connector.side === "Down"
+                                                            ? getCompactConnectorLabel(label)
+                                                            : label}
                                                     </span>
                                                 </button>
                                             );
                                         })}
                                     </div>
                                 </div>
-
-                                <p className={styles.hint}>
-                                    Select a connector and click or drag
-                                    to adjust its position.
-                                </p>
 
                                 <h3>Quick presets</h3>
 
@@ -1071,7 +1408,7 @@ export default function JackPositionEditor({
                                                 checked={linkInOut}
                                                 disabled={
                                                     saving ||
-                                                    connectors.filter(c => c.type === "input").length !== 1 ||
+                                                    getAudioInputs(connectors).length !== 1 ||
                                                     connectors.filter(c => c.type === "output").length !== 1 ||
                                                     !connectors.some(c => c.type === "input" && c.channel === "mono") ||
                                                     !connectors.some(c => c.type === "output" && c.channel === "mono")
@@ -1122,9 +1459,23 @@ export default function JackPositionEditor({
                                                 <strong>{connector.label}</strong>
 
                                                 <small>
-                                                    {connector.side} ·{" "}
-                                                    {connector.position}%
+                                                    {connector.format
+                                                        .replace(/_(635|35)(?=_|$)/g, (_, size) =>
+                                                            size === "635" ? " 6.35" : " 3.5"
+                                                        )
+                                                        .replaceAll("_", " ")}
                                                 </small>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className={styles.duplicateButton}
+                                                disabled={saving}
+                                                aria-label="Duplicate connector"
+                                                title="Duplicate connector"
+                                                onClick={() => duplicateConnector(connector)}
+                                            >
+                                                <Copy size={16} />
                                             </button>
 
                                             <button
@@ -1399,9 +1750,12 @@ export default function JackPositionEditor({
                                             className={styles.secondaryButton}
                                             disabled={saving || connectors.length === 0}
                                             onClick={openBulkEditor}
+                                            data-success={bulkFeedback !== null}
                                         >
-                                            <Layers size={16} />
-                                            Apply to multiple pedals
+                                            {bulkFeedback !== null ? <Check size={16} /> : <Layers size={16} />}
+                                            <span aria-live="polite">
+                                                {bulkFeedback !== null ? `Applied to ${bulkFeedback} pedals` : "Apply to multiple pedals"}
+                                            </span>
                                         </button>
 
                                         <button
@@ -1438,13 +1792,15 @@ export default function JackPositionEditor({
 
                                     <div className={styles.footerRight}>
                                         <button
+                                            type="button"
                                             className={styles.primaryButton}
+                                            data-success={saveFeedback}
                                             disabled={saving}
                                             onClick={() => saveConnectors(true)}
                                         >
-                                            <Save size={16} />
-                                            {saving ? "Saving..." : "Save"}
-                                            <ChevronRight size={16} />
+                                            {saveFeedback ? <Check size={16} /> : <Save size={16} />}
+                                            <span aria-live="polite">{saving ? "Saving..." : saveFeedback ? "Saved" : "Save"}</span>
+                                            {!saveFeedback && <ChevronRight size={16} />}
                                         </button>
                                     </div>
                                 </footer>
@@ -1509,6 +1865,16 @@ export default function JackPositionEditor({
                         </div>
 
                         <div className={styles.bulkFilters}>
+                            <select
+                                className={styles.select}
+                                aria-label="Verification status"
+                                value={bulkFilter}
+                                disabled={saving}
+                                onChange={event => setBulkFilter(event.target.value as Filter)}
+                            >
+                                <StatusFilterOptions />
+                            </select>
+
                             <label className={styles.verified}>
                                 <input
                                     type="checkbox"
@@ -1602,10 +1968,7 @@ export default function JackPositionEditor({
                                         </small>
                                     </span>
 
-                                    <span
-                                        className={styles.statusDot}
-                                        data-status={getStatus(pedal)}
-                                    />
+                                    <ConnectorStatusDot status={pedalStatuses.get(pedal.id) ?? "pending"} />
                                 </label>
                             ))}
 

@@ -1,0 +1,22 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 22997,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/dunlop-csp030-v3.webp",
+        "thumbnail": "",
+        "width": 60,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

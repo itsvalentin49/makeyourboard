@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { JackImagePlacement } from "@/utils/SignalJackPositions";
 import { getCustomImageUrl } from "@/utils/customImageStore";
 import { CANVAS_JACK_CLEARANCE_MM as MARGIN_SIZE } from "@/utils/boardFinder";
 import {
@@ -46,6 +47,7 @@ type PedalImageProps = {
   marginRef?: (node: any) => void;
   useEnclosureSizing?: boolean;
   onImageReady?: () => void;
+  onJackImagePlacement?: (placement: JackImagePlacement | null) => void;
   hidePlaceholder?: boolean;
   outlineOpacity?: number;
   onSelectedOutlineChange?: () => void;
@@ -3938,6 +3940,7 @@ export default function PedalImage({
   marginRef,
   useEnclosureSizing = false,
   onImageReady,
+  onJackImagePlacement,
   hidePlaceholder = false,
   outlineOpacity,
   onSelectedOutlineChange,
@@ -3980,6 +3983,19 @@ export default function PedalImage({
     onImageReadyRef.current =
       onImageReady;
   }, [onImageReady]);
+
+  const onJackImagePlacementRef = useRef(onJackImagePlacement);
+  useLayoutEffect(() => {
+    onJackImagePlacementRef.current = onJackImagePlacement;
+  }, [onJackImagePlacement]);
+
+  useLayoutEffect(() => {
+    onJackImagePlacementRef.current?.(img && imagePlacement ? {
+      ...imagePlacement,
+      naturalWidth: img.naturalWidth,
+      naturalHeight: img.naturalHeight,
+    } : null);
+  }, [img, imagePlacement]);
 
   const rawData =
     String(

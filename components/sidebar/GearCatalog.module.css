@@ -490,7 +490,8 @@
 
 }
 
-.grid {
+.grid,
+.catalogHeader[data-desktop-filters] .catalogControls {
 
   display: grid;
 
@@ -3092,33 +3093,151 @@
 
 }
 
-/* Catalog: one full-width product column, without the filters sidebar. */
-
 .catalogHeader,
-
 .catalogLayout {
-
   grid-template-columns: minmax(0, 1fr);
-
   column-gap: 0;
-
 }
 
-.catalogHeader>h2,
+.content {
+  --catalog-filter-width: clamp(192px, 17vw, 224px);
+  --catalog-filter-gap: clamp(16px, 2vw, 28px);
+}
 
-.catalogLayout>.filters {
+.catalogLayout[data-desktop-filters] {
+  grid-template-columns: var(--catalog-filter-width) minmax(0, 1fr);
+  gap: var(--catalog-filter-gap);
+}
 
+.catalogHeader[data-desktop-filters] {
+  padding-inline-start: calc(var(--catalog-filter-width) + var(--catalog-filter-gap));
+}
+
+.catalogFilters {
+  position: sticky;
+  inset-block-start: 12px;
+  max-block-size: calc(100cqh - 24px);
+  display: grid;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--gear-border);
+  border-radius: 16px;
+  background: var(--zinc-950);
+}
+
+.filterHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-bottom: 12px;
+}
+
+.filterHeader h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.resetCatalogFilters {
+  padding: 0;
+  color: var(--gear-muted);
+  font-size: 11px;
+  text-align: start;
+}
+
+.resetCatalogFilters:not(:disabled) {
+  color: var(--foreground);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.resetCatalogFilters:disabled {
+  visibility: hidden;
+}
+
+.catalogFacet {
+  border-top: 1px solid var(--gear-border);
+  min-width: 0;
+}
+
+.catalogFacet summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.catalogFacet summary::-webkit-details-marker {
   display: none;
-
 }
 
-/* Header catalogue : All Gear | recherche | Custom | tri, une seule ligne. */
+.catalogFacet summary small {
+  color: var(--gear-muted);
+  font-size: inherit;
+  font-weight: 500;
+}
+
+.catalogFacet summary svg {
+  flex: none;
+}
+
+.catalogFacet[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.facetOptions {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+}
+
+.facetOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 29px;
+  padding: 3px 6px;
+  border-radius: 7px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.facetOption input {
+  flex: none;
+  appearance: auto;
+  accent-color: #2563eb;
+}
+
+.facetOption:hover,
+.facetOption:has(input:checked) {
+  background: var(--zinc-800);
+}
+
+.catalogFilters :is(summary, button, input):focus-visible,
+.catalogSort:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+/* Catalog controls */
 
 .catalogControls {
 
+  --catalog-control-radius: 12px;
   display: grid;
 
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
 
   align-items: center;
 
@@ -3149,7 +3268,7 @@
 
   grid-row: 1;
 
-  justify-self: center;
+  justify-self: start;
 
   flex: none;
 
@@ -3164,48 +3283,83 @@
 
   margin: 0;
 
-  border-radius: 12px;
+  border-radius: var(--catalog-control-radius);
 
   transform: none;
 
 }
 
-.catalogControls .catalogCustomButton {
+.catalogControls:not(:has(> h2)) {
+  grid-template-columns: minmax(0, 360px) auto minmax(max-content, 1fr);
+}
+
+.catalogControls:not(:has(> h2)) .search {
+  grid-column: 1;
+}
+
+.catalogCategory {
   grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.catalogSort,
+.catalogCategory {
+  width: auto;
+  min-width: 0;
+  height: 34px;
+  padding-inline: 8px;
+  border: 1px solid var(--gear-border);
+  border-radius: 10px;
+  color: var(--foreground);
+  background: var(--zinc-900);
+  font-size: 13px;
+}
+
+.catalogControls .catalogCustomButton {
+  grid-column: 4;
   grid-row: 1;
   min-height: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--catalog-control-radius);
 }
 
-.catalogControls .catalogOptions {
+.catalogControls:not(:has(> h2)) .catalogCustomButton {
+  grid-column: 2;
+}
 
-  grid-column: 4;
+.catalogHeader[data-desktop-filters] .catalogControls .search {
+  grid-column: 1 / span 2;
+  width: 100%;
+}
 
+.catalogHeader[data-desktop-filters] .catalogControls .catalogCustomButton {
+  grid-column: 3;
+  justify-self: start;
+}
+
+.catalogSortControl {
+  position: relative;
+  grid-column: 4 / -1;
   grid-row: 1;
-
-  margin: 0;
-
-  min-width: 0;
-
+  justify-self: end;
 }
 
-.catalogControls .sort {
-
-  flex-wrap: nowrap;
-
-  white-space: nowrap;
-
+.catalogSort {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  padding-inline: 12px 34px;
+  border-radius: var(--catalog-control-radius);
+  cursor: pointer;
 }
 
-.catalogControls .sort select {
-
-  min-height: 40px;
-
-  height: 40px;
-
-  border-radius: 12px;
-
+.catalogSortChevron {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 10px;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .catalogCustomButton {
@@ -3248,52 +3402,43 @@
 
 }
 
-/* En-dessous de 761 px, privilégier la lisibilité plutôt que des débordements. */
+.catalogGrid .cardText strong {
+  font-size: 13px;
+}
+
+.catalogGrid .brand {
+  text-transform: uppercase;
+}
+
+.loadMoreMarker {
+  height: 1px;
+}
 
 @media (max-width: 760px) {
-
-  .catalogControls {
-
+  .catalogControls,
+  .catalogControls:not(:has(> h2)) {
     grid-template-columns: minmax(0, 1fr) auto;
-
     gap: 12px;
-
   }
 
-  .catalogControls>h2 {
-
-    grid-column: 1;
-
-    grid-row: 1;
-
+  .catalogControls > h2 {
+    grid-column: 1 / -1;
+    white-space: normal;
   }
 
-  .catalogControls .catalogOptions {
-
-    grid-column: 2;
-
-    grid-row: 1;
-
-  }
-
-  .catalogControls .search {
-
-    grid-column: 1;
-
+  .catalogControls:has(> h2) .search {
+    grid-column: 1 / -1;
     grid-row: 2;
-
     width: 100%;
-
   }
 
-  .catalogControls .catalogCustomButton {
-
-    grid-column: 2;
-
+  .catalogCategory {
+    grid-column: 1;
     grid-row: 2;
-
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
   }
-
 }
 
 /* Desktop catalog pedal details: the full specs live in the left sidebar. */

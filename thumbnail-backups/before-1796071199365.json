@@ -1,0 +1,22 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 24006,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-formula-555-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

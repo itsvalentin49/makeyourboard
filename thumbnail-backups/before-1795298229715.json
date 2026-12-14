@@ -1,0 +1,78 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 23978,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/harley-benton-fly-stomp-guitar-v2.webp",
+        "thumbnail": null,
+        "width": 200,
+        "depth": 80
+      },
+      {
+        "id": 23979,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/harley-benton-fly-stomp-bass-v2.webp",
+        "thumbnail": null,
+        "width": 200,
+        "depth": 80
+      },
+      {
+        "id": 23980,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/vsaudio-blackbird-mk2-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 23981,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/seymour-duncan-805-plus-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 23982,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/twa-bb01-better-box-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 23983,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/lateral-phonics-dead­man-fuzz-mono­chrome-black-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 120
+      },
+      {
+        "id": 23984,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/tc-mahi-drive-v2.webp",
+        "thumbnail": null,
+        "width": 72,
+        "depth": 112
+      },
+      {
+        "id": 23985,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/tc-super-octave-fuzz-v2.webp",
+        "thumbnail": null,
+        "width": 72,
+        "depth": 112
+      },
+      {
+        "id": 23986,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/tc-taurus-distortion-v2.webp",
+        "thumbnail": null,
+        "width": 72,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

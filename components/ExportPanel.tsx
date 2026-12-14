@@ -7,7 +7,10 @@ import pedalActions from "./PedalActions.module.css";
 import { getCustomImageUrl } from "@/utils/customImageStore";
 import { supabase } from "@/lib/supabase";
 import { getTranslator } from "@/utils/i18n";
+import type { Project } from "@/types/project";
+
 type AnyRow = Record<string, any>;
+
 type Props = {
   isLightTheme: boolean;
   isMobile?: boolean;
@@ -19,7 +22,7 @@ type Props = {
   }>;
   boardName?: string;
   canvasBg: string;
-  signalPath?: AnyRow[];
+  signalPath?: Project["signalPath"];
   zoom?: number;
   stageX?: number;
   stageY?: number;
@@ -1864,7 +1867,7 @@ function detectEnclosure(image: HTMLImageElement, detectHorizontal: boolean, det
     return null;
   }
 }
-export default function ExportPanel({ isLightTheme, isMobile = false, boardPedals, selectedBoards = [], displaySizes, boardName, canvasBg, signalPath = [], zoom = 200, stageX, stageY, currentBackground, onClose, }: Props) {
+export default function ExportPanel({ isLightTheme, isMobile = false, boardPedals, selectedBoards = [], displaySizes, boardName, canvasBg, signalPath, zoom = 200, stageX, stageY, currentBackground, onClose, }: Props) {
   const language = typeof window !== "undefined"
     ? JSON.parse(localStorage.getItem("myb_settings") || "{}")?.language || "en"
     : "en";
@@ -2365,7 +2368,7 @@ export default function ExportPanel({ isLightTheme, isMobile = false, boardPedal
         null
         : null;
       const snapshot = {
-        version: 1,
+        version: 2,
         project: {
           name: name.trim() ||
             "My Pedalboard",
@@ -2479,8 +2482,7 @@ export default function ExportPanel({ isLightTheme, isMobile = false, boardPedal
           <canvas
             ref={previewRef}
             onContextMenu={(event) => { if (singlePedal) event.preventDefault(); }}
-            className="block h-auto max-w-full rounded-lg object-contain"
-            style={{ width: "100%", height: "auto" }}
+            className={`block h-auto max-w-full rounded-lg object-contain ${singlePedal ? "max-h-[220px]" : "w-full"}`}
           />
         </div>
 

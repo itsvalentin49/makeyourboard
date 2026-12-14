@@ -1,0 +1,50 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 23987,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-formula51-ufo-edition-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 23988,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/pastfx-delay-machine2-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 120
+      },
+      {
+        "id": 23989,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-crooner-limited-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 23990,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/great-eastern-fx-xo-variable-crossover-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 23991,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mrblack-octave2-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

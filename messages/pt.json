@@ -42,6 +42,11 @@
     "allBrands": "Todas as marcas",
     "allTypes": "Todos os tipos",
     "sort": "Ordenar por",
+    "catalogSort": {
+      "recent": "Produtos novos primeiro",
+      "name": "Ordem alfabética (A–Z)",
+      "nameDescending": "Ordem alfabética (Z–A)"
+    },
     "alphabetical": "Marca A–Z",
     "newestFirst": "Mais recentes primeiro",
     "reset": "Limpar filtros",
@@ -170,6 +175,7 @@
       "Digital": "Digital",
       "Analog": "Analógico",
       "Hybrid": "Híbrido",
+      "Switchable": "Comutável",
       "N/A": "N/A"
     },
     "bypass": {
@@ -441,6 +447,12 @@
     "signalRouting": "Roteamento do sinal",
     "enoughSpace": "Espaço suficiente",
     "tooClose": "Demasiado próximas",
+    "routeBlocked": "Não há espaço para este cabo. Afaste os pedais ou experimente outra tomada.",
+    "connectHint": "Para ligar dois pedais, clique num ponto colorido {dot} e depois num ponto destacado {target}",
+    "replaceConnectionHint": "Se já houver um cabo ligado a um desses pontos, esse cabo é substituído {selected}",
+    "disconnectHint": "Para retirar uma ligação, selecione um ponto e depois clique em {disconnect}",
+    "clearRouting": "Limpar todas as ligações",
+    "resetRouting": "Aplicar o encaminhamento recomendado",
     "signalRoutingDescription": "Visualize o percurso do sinal de áudio entre os seus pedais.",
     "empty": "Adiciona pedais à pedaleira para ver a cadeia de sinal."
   },

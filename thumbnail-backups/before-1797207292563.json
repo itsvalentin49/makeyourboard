@@ -1,0 +1,127 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 24007,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/fulltone-ocd-limited-blue-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24008,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/fulltone-ocd-ge-limited-red-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24009,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/keeley-tube-manis-950-silver-v2.webp",
+        "thumbnail": null,
+        "width": 99,
+        "depth": 124
+      },
+      {
+        "id": 24010,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/keeley-tube-manis-950-v2.webp",
+        "thumbnail": null,
+        "width": 99,
+        "depth": 124
+      },
+      {
+        "id": 24011,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mythos-golden-fleece-2026-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24012,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/diamond-vibrato-dlx-purple-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24013,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/diamond-vibrato-dlx-orange-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24014,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/Ibanez-ts808-tube-screamer-dragon-ball-z-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 24015,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-krampus-black-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24016,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-krampus-white-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24017,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mythos-mjolnir-silver-2026-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24018,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mythos-argo-2026-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24019,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mythos-mjolnir-gold-2026-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24020,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/mythos-chupacabra-2026-v2.webp",
+        "thumbnail": null,
+        "width": 94,
+        "depth": 119
+      },
+      {
+        "id": 24021,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/earthquaker-easy-listening-stereo-lemondrop-v2.webp",
+        "thumbnail": null,
+        "width": 66,
+        "depth": 122
+      },
+      {
+        "id": 24022,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/jam-zenotron-v2.webp",
+        "thumbnail": null,
+        "width": 311,
+        "depth": 173
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

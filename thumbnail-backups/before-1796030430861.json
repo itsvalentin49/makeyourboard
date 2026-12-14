@@ -1,0 +1,22 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 20692,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/boss-od200-v3.webp",
+        "thumbnail": "",
+        "width": 101,
+        "depth": 138
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

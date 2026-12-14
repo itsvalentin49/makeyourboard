@@ -10,6 +10,7 @@ import SettingsMenu from "@/components/SettingsMenu";
 import { Plus, Minus } from "lucide-react";
 import { useLibrary } from "@/hooks/useLibrary";
 import type { AnyRow, BoardItem, Project } from "@/types/project";
+import { readSignalPath } from "@/utils/SignalConnections";
 import { getTranslator, type Language } from "@/utils/i18n";
 import { useRef } from "react";
 import SidebarLogo from "@/components/sidebar/SidebarLogo";
@@ -67,6 +68,7 @@ type ActiveProjectUpdates = Partial<{
   stageY: number;
   boardPedals: AnyRow[];
   selectedBoards: AnyRow[];
+  signalPath: Project["signalPath"];
 }>;
 
 const createEmptyProject = (index: number): Project => ({
@@ -601,6 +603,7 @@ export default function BoardEditor({
       ...(typeof updates.stageY === "number" ? { stageY: updates.stageY } : {}),
       ...(updates.boardPedals ? { boardPedals: updates.boardPedals as BoardItem[] } : {}),
       ...(updates.selectedBoards ? { selectedBoards: updates.selectedBoards as BoardItem[] } : {}),
+      ...("signalPath" in updates ? { signalPath: updates.signalPath } : {}),
     };
 
     if (activeProjectId !== null) {
@@ -631,6 +634,7 @@ export default function BoardEditor({
           stageY: typeof p.stageY === "number" ? p.stageY : 0,
           boardPedals: Array.isArray(p.boardPedals) ? p.boardPedals : [],
           selectedBoards: Array.isArray(p.selectedBoards) ? p.selectedBoards : [],
+          signalPath: readSignalPath(p.signalPath),
         }));
 
         setProjects(safeProjects);
@@ -646,6 +650,7 @@ export default function BoardEditor({
           zoom: typeof wb.zoom === "number" ? wb.zoom : DEFAULT_WORKING_BOARD.zoom,
           boardPedals: Array.isArray(wb.boardPedals) ? wb.boardPedals : [],
           selectedBoards: Array.isArray(wb.selectedBoards) ? wb.selectedBoards : [],
+          signalPath: readSignalPath(wb.signalPath),
         });
       }
     } catch {
@@ -677,6 +682,11 @@ export default function BoardEditor({
         sessionStorage.removeItem(SHARED_IMPORT_KEY);
         return;
       }
+
+      const sharedPath = readSignalPath(sharedProjectData.signalPath);
+      // Older exports stored an empty array for automatic routing.
+      const importedSignalPath =
+        sharedImport.data.version >= 2 || sharedPath?.length ? sharedPath : undefined;
 
       const sharedName =
         typeof sharedProjectData.name === "string" &&
@@ -733,9 +743,7 @@ export default function BoardEditor({
               ? sharedProjectData.selectedBoards
               : [],
 
-          ...(Array.isArray(sharedProjectData.signalPath)
-            ? { signalPath: sharedProjectData.signalPath }
-            : {}),
+          signalPath: importedSignalPath,
         } as Project;
 
         setProjects((prev) =>
@@ -791,9 +799,7 @@ export default function BoardEditor({
               ? sharedProjectData.selectedBoards
               : [],
 
-          ...(Array.isArray(sharedProjectData.signalPath)
-            ? { signalPath: sharedProjectData.signalPath }
-            : {}),
+          signalPath: importedSignalPath,
         } as Project;
 
         setProjects((prev) => [
@@ -1083,7 +1089,7 @@ export default function BoardEditor({
    */
   const resetCanvas = () => {
     if (window.confirm("Are you sure you want to clear the entire board?")) {
-      updateActiveProject({ boardPedals: [], selectedBoards: [] });
+      updateActiveProject({ boardPedals: [], selectedBoards: [], signalPath: undefined });
       setSelectedInstanceId(null);
       setSelectedBoardInstanceId(null);
     }
@@ -1619,6 +1625,7 @@ export default function BoardEditor({
   const deletePedal = (id: number) => {
     updateActiveProject({
       boardPedals: activeProject.boardPedals.filter((p) => p.instanceId !== id),
+      signalPath: activeProject.signalPath?.filter(({ from, to }) => from !== id && to !== id),
     });
     setSelectedInstanceId(null);
   };

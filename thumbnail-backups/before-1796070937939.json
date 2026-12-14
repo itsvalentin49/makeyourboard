@@ -1,0 +1,22 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 24002,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/rodenberg-luke-ovedrive-mk2-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

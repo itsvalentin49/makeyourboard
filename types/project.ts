@@ -7,6 +7,15 @@ export type BoardItem = AnyRow & {
   rotation: number;
 };
 
+export type SignalConnection = {
+  id: string;
+  from: number;
+  to: number;
+  fromJack?: string;
+  toJack?: string;
+  breakoutChannel?: "L" | "R";
+};
+
 export type Project = {
   id: number;
   name: string;
@@ -15,9 +24,6 @@ export type Project = {
   stageY?: number;
   boardPedals: BoardItem[];
   selectedBoards: BoardItem[];
-  signalPath?: {
-    id: string;
-    from: number;
-    to: number;
-  }[];
+  // Undefined follows the pedal order. An empty list is a manual path without cables.
+  signalPath?: SignalConnection[];
 };

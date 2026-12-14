@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import React, { useEffect, useRef, useState } from "react";
 import { Cable, X, CheckCircle2, XCircle } from "lucide-react";
 import pedalActions from "./PedalActions.module.css";
+import type { SignalConnection } from "@/types/project";
+import { getRecommendedSignalOrder, isSignalDI } from "@/utils/SignalOrder";
 
 type AnyRow = Record<string, any>;
 
@@ -38,6 +40,9 @@ type Props = {
         React.SetStateAction<number[]>
     >;
 
+    signalPath?: SignalConnection[];
+    onSignalPathChange: (connections: SignalConnection[] | undefined) => void;
+
     rightSidebarRef: React.Ref<HTMLDivElement>;
 
     mobileFullPanelClass: string;
@@ -50,135 +55,6 @@ type Props = {
    SIGNAL CHAIN
 ========================================================= */
 
-const EXCLUDED_TYPES = new Set([
-    "power",
-    "power supply",
-    "expression",
-    "footswitch",
-    "tap tempo",
-    "midi controller",
-    "midi switcher",
-    "accessory",
-    "audio interface",
-    "drum machine",
-    "utility",
-    "a/b box",
-    "aby switcher",
-    "line selector",
-    "loop switcher",
-    "switcher",
-]);
-
-
-const SIGNAL_PRIORITY: Record<string, number> = {
-    /* INPUT */
-    "Wireless System": 10,
-    Tuner: 20,
-    Buffer: 30,
-
-    /* DYNAMICS */
-    Compressor: 40,
-    Limiter: 41,
-    Sustainer: 42,
-
-    /* FILTER / PITCH */
-    Wah: 50,
-    "Envelope Filter": 51,
-    Filter: 52,
-    Octaver: 53,
-    Pitch: 54,
-    Whammy: 55,
-    Synth: 56,
-
-    /* GAIN */
-    Fuzz: 60,
-    Boost: 61,
-    Overdrive: 62,
-    Distortion: 63,
-    "Noise Gate": 64,
-
-    /* PREAMP / EQ */
-    Preamp: 70,
-    Equalizer: 71,
-    EQ: 71,
-    Enhancer: 72,
-    Acoustic: 73,
-    "Acoustic Simulator": 74,
-
-    /* MULTI EFFECT */
-    "Multi-FX": 80,
-
-    /* MODULATION */
-    Chorus: 90,
-    Flanger: 91,
-    Phaser: 92,
-    "Uni-Vibe": 93,
-    Vibe: 93,
-    Doubler: 94,
-    "Ring Modulator": 95,
-    "Bit Crusher": 96,
-    "Lo-Fi": 97,
-
-    /* MOVEMENT */
-    Vibrato: 100,
-    Rotary: 101,
-    Tremolo: 102,
-    Slicer: 103,
-    Swell: 104,
-    Volume: 105,
-
-    /* TIME */
-    Delay: 110,
-    Reverb: 120,
-
-    /* OUTPUT */
-    Looper: 130,
-    "Amp Simulator": 140,
-    "Power Amp": 141,
-    "Cab Simulator": 142,
-    DI: 143,
-    Vocal: 144,
-};
-
-
-function getRecommendedSignalOrder(
-    pedals: AnyRow[]
-): number[] {
-    return pedals
-        .filter((pedal) => {
-            if (!pedal?.instanceId) return false;
-
-            const type = String(
-                pedal.type || ""
-            )
-                .trim()
-                .toLowerCase();
-
-            if (EXCLUDED_TYPES.has(type)) {
-                return false;
-            }
-
-            return true;
-        })
-        .map((pedal, originalIndex) => ({
-            pedal,
-            originalIndex,
-            priority:
-                SIGNAL_PRIORITY[
-                String(pedal.type || "").trim()
-                ] ?? 500,
-        }))
-        .sort((a, b) => {
-            if (a.priority !== b.priority) {
-                return a.priority - b.priority;
-            }
-
-            return a.originalIndex - b.originalIndex;
-        })
-        .map((item) => item.pedal.instanceId);
-}
-
-
 /* =========================================================
    COMPONENT
 ========================================================= */
@@ -187,6 +63,24 @@ function translateExample(t: Props["t"], key: string, fallback: string) {
     const fullKey = `cables.${key}`;
     const value = t(fullKey);
     return !value || value === fullKey || value === key ? fallback : value;
+}
+
+const cableHintIcons: Record<string, React.ReactNode> = {
+    "{dot}": <span aria-hidden="true" className="inline-block size-3 rounded-full border-2 border-white bg-[#2b7fff] align-middle" />,
+    "{target}": <span aria-hidden="true" className="inline-block size-3 rounded-full border-2 border-white bg-[#00c950] align-middle ring-2 ring-[#67e8f9]" />,
+    "{selected}": <span aria-hidden="true" className="inline-block size-3 rounded-full border-2 border-white bg-[#00c950] align-middle ring-2 ring-[#fbbf24]" />,
+    "{disconnect}": (
+        <span className="inline-grid size-4 place-items-center rounded-full border border-[#fecaca] bg-[#7f1d1d] align-middle text-white">
+            <X aria-hidden="true" className="size-2.5" strokeWidth={3} />
+            <span className="sr-only">×</span>
+        </span>
+    ),
+};
+
+function renderCableHint(hint: string) {
+    return hint.split(/(\{(?:dot|target|selected|disconnect)\})/).map((part, index) =>
+        <React.Fragment key={index}>{cableHintIcons[part] ?? part}</React.Fragment>
+    );
 }
 
 function PanelSwitch({ checked }: { checked: boolean }) {
@@ -265,85 +159,15 @@ export default function CablesPanel({
     signalOrder,
     setSignalOrder,
 
+    signalPath,
+    onSignalPathChange,
+
     rightSidebarRef,
 
     mobileFullPanelClass,
     desktopRightSidebarClass,
     desktopRightSidebarStyle,
 }: Props) {
-
-    /* =======================================================
-       INITIALISE / UPDATE SIGNAL ORDER
-    ======================================================= */
-
-    useEffect(() => {
-        const recommended =
-            getRecommendedSignalOrder(boardPedals);
-
-        const validIds = new Set(recommended);
-
-        // Conserve l'ordre manuel des pédales déjà présentes
-        const nextOrder = signalOrder.filter((id) =>
-            validIds.has(id)
-        );
-
-        const existingSet = new Set(nextOrder);
-
-        // Nouvelles pédales qui ne sont pas encore dans la chaîne
-        const missing = recommended.filter(
-            (id) => !existingSet.has(id)
-        );
-
-        // Position théorique de chaque pédale dans l'ordre conseillé
-        const recommendedIndex = new Map(
-            recommended.map((id, index) => [
-                id,
-                index,
-            ])
-        );
-
-        // Insère chaque nouvelle pédale à la bonne position
-        // au lieu de simplement l'ajouter à la fin
-        missing.forEach((id) => {
-            const priorityIndex =
-                recommendedIndex.get(id) ?? Infinity;
-
-            const insertIndex =
-                nextOrder.findIndex(
-                    (existingId) =>
-                        (recommendedIndex.get(
-                            existingId
-                        ) ?? Infinity) >
-                        priorityIndex
-                );
-
-            if (insertIndex === -1) {
-                nextOrder.push(id);
-            } else {
-                nextOrder.splice(
-                    insertIndex,
-                    0,
-                    id
-                );
-            }
-        });
-
-        const isSame =
-            nextOrder.length === signalOrder.length &&
-            nextOrder.every(
-                (id, index) =>
-                    id === signalOrder[index]
-            );
-
-        if (!isSame) {
-            setSignalOrder(nextOrder);
-        }
-    }, [
-        boardPedals,
-        signalOrder,
-        setSignalOrder,
-    ]);
-
 
     const orderedPedals = signalOrder
         .map((id) =>
@@ -364,7 +188,7 @@ export default function CablesPanel({
     // Same sortable interaction as PedalboardsPanel.
     type Drag = {
         id: number; pointerId: number; startY: number; startX: number;
-        from: number; to: number; delta: number; rects: DOMRect[];
+        from: number; to: number; min: number; max: number; delta: number; rects: DOMRect[];
         ids: number[]; mode: "pending" | "drag" | "scroll";
         started: number; scrollHost: HTMLElement | null; lastY: number;
     };
@@ -389,11 +213,14 @@ export default function CablesPanel({
     function beginDrag(e: React.PointerEvent<HTMLDivElement>, id: number, index: number) {
         if (e.button !== 0 || !e.isPrimary || dragRef.current) return;
         const cards = Array.from(signalListRef.current?.querySelectorAll<HTMLElement>("[data-signal-card]") ?? []);
-        if (cards.length < 2) return;
+        const firstDI = orderedPedals.findIndex(isSignalDI);
+        const min = firstDI !== -1 && index >= firstDI ? firstDI : 0;
+        const max = firstDI !== -1 && index < firstDI ? firstDI - 1 : cards.length - 1;
+        if (min === max) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = {
             id, pointerId: e.pointerId, startY: e.clientY, startX: e.clientX,
-            from: index, to: index, delta: 0, rects: cards.map(card => card.getBoundingClientRect()),
+            from: index, to: index, min, max, delta: 0, rects: cards.map(card => card.getBoundingClientRect()),
             ids: orderedPedals.map(pedal => pedal.instanceId),
             mode: "pending", started: Date.now(), scrollHost: scrollParent(e.currentTarget), lastY: e.clientY,
         };
@@ -414,13 +241,13 @@ export default function CablesPanel({
         }
         e.preventDefault();
         const rect = d.rects[d.from];
-        d.delta = Math.max(d.rects[0].top - rect.top, Math.min(movement, d.rects[d.rects.length - 1].bottom - rect.bottom));
+        d.delta = Math.max(d.rects[d.min].top - rect.top, Math.min(movement, d.rects[d.max].bottom - rect.bottom));
         const center = rect.top + rect.height / 2 + d.delta;
         d.to = d.from;
-        for (let i = d.from + 1; i < d.rects.length; i++) {
+        for (let i = d.from + 1; i <= d.max; i++) {
             if (center > d.rects[i].top + d.rects[i].height / 2) d.to = i;
         }
-        for (let i = d.from - 1; i >= 0; i--) {
+        for (let i = d.from - 1; i >= d.min; i--) {
             if (center < d.rects[i].top + d.rects[i].height / 2) d.to = i;
         }
         setDragView({ id: d.id, from: d.from, to: d.to, delta: d.delta, rects: d.rects });
@@ -711,6 +538,31 @@ export default function CablesPanel({
                                 <p className="mt-1 text-[12px] leading-relaxed text-zinc-400">
                                     {t("cables.signalRoutingDescription")}
                                 </p>
+                                {showSignalCables && (
+                                    <div className="mt-3 grid gap-2">
+                                        <button
+                                            type="button"
+                                            className="min-h-9 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:enabled:bg-blue-700 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
+                                            disabled={signalPath === undefined}
+                                            onClick={() => onSignalPathChange(undefined)}
+                                        >
+                                            {t("cables.resetRouting")}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="min-h-9 rounded-md border border-zinc-700 px-3 py-2 text-xs font-semibold hover:enabled:bg-zinc-800 focus-visible:outline focus-visible:outline-blue-500 disabled:opacity-40"
+                                            disabled={signalPath === undefined ? signalOrder.length < 2 : signalPath.length === 0}
+                                            onClick={() => onSignalPathChange([])}
+                                        >
+                                            {t("cables.clearRouting")}
+                                        </button>
+                                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-zinc-400">
+                                            <li>{renderCableHint(t("cables.connectHint"))}</li>
+                                            <li>{renderCableHint(t("cables.replaceConnectionHint"))}</li>
+                                            <li>{renderCableHint(t("cables.disconnectHint"))}</li>
+                                        </ul>
+                                    </div>
+                                )}
                             </section>
                         )}
 

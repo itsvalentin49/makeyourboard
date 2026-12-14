@@ -12,14 +12,17 @@ import useImage from "use-image";
 import ExportPanel from "@/components/ExportPanel";
 import Image from "next/image";
 import type { Project } from "@/types/project";
+import { getOrderedSignalConnections } from "@/utils/SignalConnections";
+import { getBoardSignalOrder } from "@/utils/SignalOrder";
 import SettingsMenu from "@/components/SettingsMenu";
 import PedalboardsPanel from "@/components/PedalboardsPanel";
 import PowerSetup from "@/components/PowerSetup";
 import CablesPanel from "@/components/CablesPanel";
 import { HelpGuide } from "@/components/HelpGuide";
+import type { JackImagePlacement } from "@/utils/SignalJackPositions";
 import { AutomaticSignalCables } from "@/components/SignalPath";
 import type { Language } from "@/utils/i18n";
-import { isPowerSupply, type ReplacementFit } from "@/utils/boardFinder";
+import { finderSurfaceItems, isPowerSupply, type ReplacementFit } from "@/utils/boardFinder";
 import { ENCLOSURE_SIZING_BRANDS } from "@/utils/enclosureSizing";
 
 
@@ -52,11 +55,7 @@ type Props = {
     zoom?: number;
     stageX?: number;
     stageY?: number;
-    signalPath?: {
-      id: string;
-      from: number;
-      to: number;
-    }[];
+    signalPath?: Project["signalPath"];
   };
 
   projects?: Project[];
@@ -916,28 +915,28 @@ export default function BoardCanvas({
   const [showJacksMargin, setShowJacksMargin] = useState(false);
   const [showSignalChain, setShowSignalChain] = useState(false);
   const [showSignalCables, setShowSignalCables] = useState(false);
-  const signalOrderStorageKey =
-    activeProjectId != null
-      ? `make-your-board:signal-order:${activeProjectId}`
-      : null;
+  const activatedSignalProjects = useRef(new Set<number | null>());
+  const [jackImagePlacements, setJackImagePlacements] = useState<Record<number, JackImagePlacement>>({});
+  const [signalRouteBlocked, setSignalRouteBlocked] = useState(false);
+  useEffect(() => {
+    setSignalRouteBlocked(false);
+  }, [activeProjectId, showSignalCables, activeProject.signalPath]);
+  const signalOrderStorageKey = `make-your-board:signal-order:${activeProjectId ?? "working"}`;
 
   const [signalOrders, setSignalOrders] = useState<
     Record<string, number[]>
   >({});
 
   const signalOrder = React.useMemo(
-    () =>
-      signalOrderStorageKey
-        ? signalOrders[signalOrderStorageKey] ?? []
-        : [],
-    [signalOrders, signalOrderStorageKey]
+    () => getBoardSignalOrder(activeProject.boardPedals, signalOrders[signalOrderStorageKey] ?? []),
+    [activeProject.boardPedals, signalOrders, signalOrderStorageKey]
   );
 
   const [signalOrderLoadedKey, setSignalOrderLoadedKey] =
     useState<string | null>(null);
 
   useLayoutEffect(() => {
-    if (!signalOrderStorageKey || viewer) return;
+    if (viewer) return;
 
     let savedOrder: number[] = [];
 
@@ -968,16 +967,16 @@ export default function BoardCanvas({
   const setSignalOrder = React.useCallback(
     (action: React.SetStateAction<number[]>) => {
       if (
-        !signalOrderStorageKey ||
-        signalOrderLoadedKey !== signalOrderStorageKey ||
+          signalOrderLoadedKey !== signalOrderStorageKey ||
         viewer
       ) {
         return;
       }
 
       setSignalOrders((previous) => {
-        const currentOrder =
-          previous[signalOrderStorageKey] ?? [];
+        const currentOrder = getBoardSignalOrder(
+          activeProject.boardPedals, previous[signalOrderStorageKey] ?? []
+        );
 
         const nextOrder =
           typeof action === "function"
@@ -990,12 +989,11 @@ export default function BoardCanvas({
         };
       });
     },
-    [signalOrderStorageKey, signalOrderLoadedKey, viewer]
+    [activeProject.boardPedals, signalOrderStorageKey, signalOrderLoadedKey, viewer]
   );
 
   useEffect(() => {
     if (
-      !signalOrderStorageKey ||
       signalOrderLoadedKey !== signalOrderStorageKey ||
       viewer
     ) {
@@ -1673,17 +1671,25 @@ export default function BoardCanvas({
 
 
 
-  const cablePedals =
-    SIGNAL_ROUTING_ENABLED &&
-      showSignalCables &&
-      !replacementPreview
-      ? signalOrder.flatMap((id) => {
-        const pedal = activeProject.boardPedals.find((item) => item.instanceId === id);
-        if (!pedal || !displaySizes[id]) return [];
-        const dragPosition = draggingPedalId.current === id ? lastRenderedPos.current : null;
-        return [dragPosition ? { ...pedal, ...dragPosition } : pedal];
-      })
-      : [];
+  const { signalPath } = activeProject;
+  const cableConnections = React.useMemo(
+    () => signalPath ?? getOrderedSignalConnections(signalOrder),
+    [signalPath, signalOrder]
+  );
+  const routingVisible = SIGNAL_ROUTING_ENABLED && showSignalCables && !replacementPreview;
+  const draggedCablePedalId = draggingPedalId.current;
+  const cableDragX = lastRenderedPos.current?.x;
+  const cableDragY = lastRenderedPos.current?.y;
+  const cablePedals = React.useMemo(
+    () => routingVisible
+      ? finderSurfaceItems(activeProject.boardPedals, activeProject.selectedBoards).map(pedal =>
+        pedal.instanceId === draggedCablePedalId && cableDragX !== undefined && cableDragY !== undefined
+          ? { ...pedal, x: cableDragX, y: cableDragY }
+          : pedal
+      )
+      : [],
+    [routingVisible, activeProject.boardPedals, activeProject.selectedBoards, draggedCablePedalId, cableDragX, cableDragY]
+  );
 
   return (
     <div
@@ -2535,17 +2541,23 @@ ${isMobile
               }}
               signalRoutingEnabled={SIGNAL_ROUTING_ENABLED}
               showSignalCables={showSignalCables}
-              setShowSignalCables={setShowSignalCables}
+              setShowSignalCables={visible => {
+                const projectId = activeProjectId ?? null;
+                if (visible && !activatedSignalProjects.current.has(projectId)) {
+                  activatedSignalProjects.current.add(projectId);
+                  if (signalPath?.length === 0) updateActiveProject({ signalPath: undefined });
+                }
+                setShowSignalCables(visible);
+              }}
               showJacksMargin={showJacksMargin}
               setShowJacksMargin={setShowJacksMargin}
               showSignalChain={showSignalChain}
               setShowSignalChain={setShowSignalChain}
-              boardPedals={activeProject.boardPedals.filter(
-                (p: AnyRow) =>
-                  String(p.type || "").trim().toLowerCase() !== "power"
-              )}
+              boardPedals={activeProject.boardPedals}
               signalOrder={signalOrder}
               setSignalOrder={setSignalOrder}
+              signalPath={signalPath}
+              onSignalPathChange={next => updateActiveProject({ signalPath: next })}
               rightSidebarRef={rightSidebarRef}
               mobileFullPanelClass={mobileFullPanelClass}
               desktopRightSidebarClass={desktopRightSidebarClass}
@@ -3247,6 +3259,15 @@ ${isMobile
                       )
                     }
                     onSizeReady={isReplacement ? undefined : (nw, nh) => handleSizeUpdate?.(p.instanceId, nw, nh)}
+                    onJackImagePlacement={isReplacement ? undefined : placement => {
+                      setJackImagePlacements(previous => {
+                        if (placement) return { ...previous, [p.instanceId]: placement };
+                        if (!previous[p.instanceId]) return previous;
+                        const next = { ...previous };
+                        delete next[p.instanceId];
+                        return next;
+                      });
+                    }}
                     marginRef={isReplacement ? undefined : (node) => {
                       if (node) {
                         marginRefs.current[p.instanceId] = node;
@@ -3375,13 +3396,6 @@ ${isMobile
           </Layer>
 
 
-
-
-          {cablePedals.length > 1 && (
-            <Layer listening={false}>
-              <AutomaticSignalCables pedals={cablePedals} displaySizes={displaySizes} />
-            </Layer>
-          )}
 
 
           <Layer listening={true}>
@@ -3553,7 +3567,26 @@ ${isMobile
 
 
 
+          {cablePedals.length > 0 && (
+            <Layer key={activeProjectId ?? "working"} listening={!viewer}>
+              <AutomaticSignalCables
+                pedals={cablePedals}
+                displaySizes={displaySizes}
+                jackImagePlacements={jackImagePlacements}
+                connections={cableConnections}
+                markerPedalIds={viewer && signalPath === undefined ? signalOrder : undefined}
+                onConnectionsChange={viewer ? undefined : next => updateActiveProject({ signalPath: next })}
+                onBlockedChange={setSignalRouteBlocked}
+              />
+            </Layer>
+          )}
         </Stage>
+      )}
+
+      {signalRouteBlocked && cablePedals.length > 0 && (
+        <div role="status" className="pointer-events-none absolute left-1/2 top-4 z-20 w-max max-w-[85%] -translate-x-1/2 rounded-lg border border-amber-400/60 bg-zinc-950 px-3 py-2 text-center text-xs text-amber-100">
+          {t("cables.routeBlocked")}
+        </div>
       )}
 
       {showScaleRuler && !isMobile && (

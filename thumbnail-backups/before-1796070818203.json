@@ -1,0 +1,29 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 24001,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/deathbyaudio-fuzz-war-mini-v2.webp",
+        "thumbnail": null,
+        "width": 58,
+        "depth": 75
+      },
+      {
+        "id": 24002,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/rodenberg-luke-overdrive-mk2-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]

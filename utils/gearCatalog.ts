@@ -32,12 +32,15 @@ export function gearKey({ kind, item }: GearEntry) {
   return `${kind}-${item.id}`;
 }
 
-export function compareGearRelease(a: GearEntry, b: GearEntry) {
+export function compareGearRelease(a: GearEntry, b: GearEntry, direction: "recent" | "oldest" = "recent") {
   const date = (value: unknown) => {
     const text = String(value ?? "");
     return /^\d{4}(?:-\d{2}-\d{2})?$/.test(text) ? text : "";
   };
-  return date(b.item.year).localeCompare(date(a.item.year));
+  const aDate = date(a.item.year);
+  const bDate = date(b.item.year);
+  if (!aDate || !bDate) return Number(!aDate) - Number(!bDate);
+  return direction === "oldest" ? aDate.localeCompare(bDate) : bDate.localeCompare(aDate);
 }
 
 

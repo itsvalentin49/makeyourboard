@@ -1,0 +1,12 @@
+{
+  "success": 1,
+  "failed": 1,
+  "skipped": 0,
+  "failures": [
+    {
+      "table": "pedals",
+      "id": 24002,
+      "error": "Téléchargement HTTP 400"
+    }
+  ]
+}

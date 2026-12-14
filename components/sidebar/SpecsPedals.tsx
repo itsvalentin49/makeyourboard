@@ -79,9 +79,19 @@ function safeTranslate(
   t: (key: string) => string
 ) {
   if (!hasValue(value)) return null;
-  const translated = t(`${key}.${value}`);
-  return translated || String(value);
+  const text = String(value).trim();
+  const translationKey = `${key}.${text}`;
+  const translated = t(translationKey);
+  return translated && translated !== translationKey ? translated : text;
 }
+export function normalizePedalPower(value: string) {
+  return value.replace(/(\d)\s*[-‐‑‒–—−]\s*(?=\d)/g, "$1-");
+}
+
+export function formatPedalPower(value: unknown, t: (key: string) => string) {
+  return safeTranslate("pedal.power", typeof value === "string" ? normalizePedalPower(value) : value, t);
+}
+
 function SpecRow({
   label,
   value,
@@ -367,11 +377,7 @@ export default function PedalSpecs({
     selectedPedal.bypass,
     t
   );
-  const power = safeTranslate(
-    "pedal.power",
-    selectedPedal.power,
-    t
-  );
+  const power = formatPedalPower(selectedPedal.power, t);
   const status = hasValue(
     selectedPedal.status
   )

@@ -2,12 +2,12 @@
 
 import { createPortal } from "react-dom";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, List, LoaderCircle, Minus, Play, Plus, Search, X } from "lucide-react"; import type { AnyRow, BoardItem } from "@/types/project";
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, Minus, Play, Plus, Search, X } from "lucide-react"; import type { AnyRow, BoardItem } from "@/types/project";
 import type { Language } from "@/utils/i18n";
 import { getCustomImageUrl } from "@/utils/customImageStore";
 import { parsePedalJackLocations, resolveCustomPedalLayout } from "@/utils/customPedalLayout";
 import { CustomPedalVisual } from "./CustomPanel";
-import PedalSpecs, { getHeroImageCandidates, PedalRetailers, splitTags } from "./SpecsPedals";
+import PedalSpecs, { formatPedalPower, getHeroImageCandidates, normalizePedalPower, PedalRetailers, splitTags } from "./SpecsPedals";
 import SidebarLogo from "./SidebarLogo";
 import styles from "./GearCatalog.module.css";
 import BoardSpecs from "./SpecsBoards";
@@ -83,17 +83,20 @@ function levenshteinDistance(a: string, b: string): number {
   return previous[b.length];
 }
 const SPEC_FILTERS = [
-  { field: "circuit", label: "pedal.circuit.label" },
-  { field: "bypass", label: "pedal.bypass.label" },
-  { field: "origin", label: "pedal.origin" },
+  { field: "circuit", options: ["Analog", "Digital", "Switchable"] },
+  { field: "bypass", options: ["Buffered Bypass", "True Bypass"] },
 ] as const;
 
-type SpecField = (typeof SPEC_FILTERS)[number]["field"];
-type SpecSelection = Partial<Record<SpecField, string[]>>;
+const SORT_OPTIONS = ["recent", "name", "nameDescending"] as const;
+type CatalogSort = (typeof SORT_OPTIONS)[number];
+type SpecSelection = Partial<Record<"circuit" | "bypass" | "power" | "origin", string[]>>;
 
-function specValue(value: unknown) {
+function specValue(entry: GearEntry, field: string) {
+  const value = entry.item[field];
   const text = typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
-  return text.toUpperCase() === "N/A" ? "" : text;
+  if (text.toUpperCase() === "N/A") return "";
+  if (field === "power") return entry.kind === "pedals" ? normalizePedalPower(text) : "";
+  return text;
 }
 
 function blockImageMenu(event: MouseEvent) {
@@ -213,70 +216,33 @@ function Tu3OfficialDemo({ t }: { t: Props["t"] }) {
   );
 }
 
-type FilterOption = { value: string; label: string };
-
-function MultiFilter({ label, all, options, selected, onChange, searchLabel, single = false, hideSearch = false }: {
+function CatalogFacet({ label, options, selected, onToggle, initiallyOpen = false }: {
   label: string;
-  all: string;
-  options: FilterOption[];
-  selected: string[];
-  onChange: (values: string[]) => void;
-  searchLabel: string;
-  single?: boolean;
-  hideSearch?: boolean;
+  options: ReadonlyArray<readonly [value: string, label: string]>;
+  selected: readonly string[];
+  onToggle: (value: string) => void;
+  initiallyOpen?: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const term = normalize(query.trim());
-  const summary = options.filter(({ value }) => selected.includes(value)).map(({ label }) => label).join(", ");
-
   return (
-    <div className={styles.filterField}>
-      <span>{label}</span>
-      <details className={styles.multiFilter}>
-        <summary aria-label={label} title={summary || all}>
-          <span>{summary || all}</span>
-          {selected.length > 1 && <small>{selected.length}</small>}
-          <ChevronDown size={15} aria-hidden="true" />
-        </summary>
-        <div className={styles.filterPanel}>
-          {!hideSearch && (
-            <input
-              className={styles.filterSearch}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={searchLabel}
-              aria-label={`${label} · ${searchLabel}`}
-            />
-          )}
-          <fieldset className={styles.filterOptions} aria-label={label}>
-            <label className={styles.filterOption}>
-              <input type="checkbox" checked={selected.length === 0} onChange={() => onChange([])} />
-              <span>{all}</span>
-            </label>
-            {options.filter(({ label }) => normalize(label).includes(term)).map(({ value, label }) => (
-              <label key={value} className={styles.filterOption}>
-                <input
-                  type="checkbox"
-                  checked={selected.includes(value)}
-                  onChange={(event) =>
-                    onChange(
-                      single
-                        ? event.target.checked ? [value] : []
-                        : event.target.checked
-                          ? [...selected, value]
-                          : selected.filter((item) => item !== value)
-                    )
-                  }
-                />
-                <span>{label}</span>
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      </details>
-    </div>
+    <details className={styles.catalogFacet} open={initiallyOpen}>
+      <summary>
+        <span>{label}{selected.length > 0 && <small> ({selected.length})</small>}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </summary>
+      <fieldset className={styles.facetOptions} aria-label={label}>
+        {options.map(([value, name]) => (
+          <label className={styles.facetOption} key={value}>
+            <input type="checkbox" checked={selected.includes(value)} onChange={() => onToggle(value)} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </fieldset>
+    </details>
   );
+}
+
+function toggleFilterValue<T extends string>(selected: T[], value: T): T[] {
+  return selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value];
 }
 
 export default function GearCatalog({
@@ -303,15 +269,15 @@ export default function GearCatalog({
   const heading = useRef<HTMLHeadingElement>(null);
   const detailHeading = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
-  const [gridColumns, setGridColumns] = useState(8);
+  const [loadMoreMarker, setLoadMoreMarker] = useState<HTMLDivElement | null>(null);
   const [coveredCards, setCoveredCards] = useState(0);
   const previousCard = useRef<string | null>(null);
   const catalogScroll = useRef(0);
   const [query, setQuery] = useState(initialQuery);
-  const [selectedBrands, setBrands] = useState<string[]>([]);
   const [typeSelection, setTypes] = useState<string[] | null>(null);
   const [selectedSpecs, setSelectedSpecs] = useState<SpecSelection>({});
-  const [sort, setSort] = useState("recent");
+  const [sort, setSort] = useState<CatalogSort>("recent");
+  const showDesktopFilters = desktopSidebarMode && !replacement;
   const [limit, setLimit] = useState(PAGE_SIZE);
   const [sameBrandRows, setSameBrandRows] = useState(2);
   const [sameTypeRows, setSameTypeRows] = useState(4);
@@ -322,7 +288,10 @@ export default function GearCatalog({
   const sameTypeGrid = useRef<HTMLDivElement>(null);
   const [relatedColumns, setRelatedColumns] = useState({ sameBrand: 8, sameType: 8 });
   const [selection, setSelected] = useState<GearEntry | null>(null);
-  const [category, setCategory] = useState<GearCategory>(replacement ? "pedals" : initialCategory);
+  const [categories, setCategories] = useState<GearKind[]>(() =>
+    replacement ? ["pedals"] : initialCategory === "all" ? [] : [initialCategory]
+  );
+  const category = categories[0] ?? "all";
   const [view, setView] = useState<"grid" | "list">("grid");
   const [hoveredCard, setHoveredCard] = useState<string | null>(null);
   const selected = selection?.item;
@@ -333,13 +302,13 @@ export default function GearCatalog({
     previousReplacementId.current = replacementId;
     if (replacementId === undefined && !wasReplacing) return;
     setQuery(initialQuery);
-    setCategory(replacementId === undefined ? initialCategory : "pedals");
+    setCategories(replacementId !== undefined ? ["pedals"] : initialCategory === "all" ? [] : [initialCategory]);
     setSelected(null);
-    setBrands([]);
     // Keep the exact primary effect type for the initial replacement search.
     // A manual query change releases the automatic type filter.
     setTypes(replacementId === undefined ? [] : null);
     setSelectedSpecs({});
+    setSort("recent");
     setLimit(PAGE_SIZE);
     if (content.current) content.current.scrollTop = 0;
   }, [replacementId, initialQuery, initialCategory]);
@@ -368,10 +337,13 @@ export default function GearCatalog({
   useEffect(() => {
     onDetailChange?.(selection !== null);
   }, [selection, onDetailChange]);
-  const statuses = category === "all" ? [boardsStatus, powerStatus] :
-    category === "boards" ? [boardsStatus] : category === "power" ? [powerStatus] : [];
-  const catalogLoading = (category === "all" || category === "pedals") && loading || statuses.includes("loading");
-  const catalogError = ((category === "all" || category === "pedals") && Boolean(error)) || statuses.includes("error");
+  const statuses = [
+    ...(categories.length === 0 || categories.includes("boards") ? [boardsStatus] : []),
+    ...(categories.length === 0 || categories.includes("power") ? [powerStatus] : []),
+  ];
+  const includesPedals = categories.length === 0 || categories.includes("pedals");
+  const catalogLoading = (includesPedals && loading) || statuses.includes("loading");
+  const catalogError = (includesPedals && Boolean(error)) || statuses.includes("error");
   const searchLabel = t(replacement ? "gear.search" : "gear.searchAll");
   const addSelected = () => {
     if (selection) onAdd(selection.kind, selection.item);
@@ -428,12 +400,21 @@ export default function GearCatalog({
   useLayoutEffect(() => {
     if (!desktopSidebarMode || !catalogVisible) return;
 
+    if (!replacement) {
+      setQuery("");
+      setLimit(PAGE_SIZE);
+
+      if (content.current) {
+        content.current.scrollTop = 0;
+      }
+    }
+
     const frame = window.requestAnimationFrame(() => {
       search.current?.focus({ preventScroll: true });
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [desktopSidebarMode, catalogVisible]);
+  }, [desktopSidebarMode, catalogVisible, replacement]);
 
   useLayoutEffect(() => {
     const scroller = content.current;
@@ -521,52 +502,41 @@ export default function GearCatalog({
     }
   }, [initialDetailItem, catalog, fullCatalogReady]);
 
-  const categoryEntries = useMemo(() => category === "all" ? displayCatalog :
-    displayCatalog.filter((entry) => entry.kind === category), [displayCatalog, category]);
+  const categoryEntries = useMemo(() => categories.length === 0 ? displayCatalog :
+    displayCatalog.filter((entry) => categories.includes(entry.kind)), [displayCatalog, categories]);
 
   const collator = useMemo(() => new Intl.Collator(language, { sensitivity: "base", numeric: true }), [language]);
-  const brands = useMemo(() =>
-    [...new Set(categoryEntries.map((entry) => entry.brand).filter(Boolean))]
-      .sort(collator.compare).map((value) => ({ value, label: value })), [categoryEntries, collator]);
   const types = useMemo(() =>
-    [...new Set(categoryEntries.flatMap((entry) => entry.tags))]
-      .map((value) => {
-        const key = `pedal.type.${value}`;
-        const label = t(key);
-        return { value, label: label === key ? value : label };
-      })
-      .sort((a, b) => collator.compare(a.label, b.label)), [categoryEntries, collator, t]);
+    [...new Set(categoryEntries.flatMap((entry) => entry.tags))], [categoryEntries]);
 
-  const specOptions = useMemo(() => SPEC_FILTERS.map(({ field, label }) => {
-    const options = new Map<string, FilterOption>();
-    for (const { item } of categoryEntries) {
-      const raw = specValue(item[field]);
-      if (!raw) continue;
-
+  const catalogSpecOptions = useMemo(() => (["power", "origin"] as const).map((field) => {
+    const values = new Map<string, string>();
+    for (const entry of displayCatalog) {
+      const raw = specValue(entry, field);
       const value = raw.toLowerCase();
-      if (options.has(value)) continue;
-      const key = `pedal.${field}.${raw}`;
-      const translated = field === "origin" ? raw : t(key);
-      options.set(value, { value, label: translated === key ? raw : translated });
+      if (value && !values.has(value)) {
+        const label = field === "power" ? formatPedalPower(raw, t) ?? raw : raw;
+        values.set(value, label);
+      }
     }
-    return { field, label: t(label), options: [...options.values()].sort((a, b) => collator.compare(a.label, b.label)) };
-  }), [categoryEntries, collator, t]);
+    const label = t(field === "power" ? "pedal.power.label" : "pedal.origin");
+    return { field, label, options: [...values].sort((a, b) => collator.compare(a[1], b[1])) };
+  }), [displayCatalog, collator, t]);
 
   const selectedTypes = useMemo(() => {
     if (typeSelection) return typeSelection;
     const defaultType = splitTags(replacement?.pedal.type)
-      .map((tag) => types.find(({ value }) => value.toLowerCase() === tag.toLowerCase())?.value)
+      .map((tag) => types.find((value) => value.toLowerCase() === tag.toLowerCase()))
       .find(Boolean);
     return defaultType ? [defaultType] : [];
   }, [replacement?.pedal.type, types, typeSelection]);
 
   const results = useMemo(() => {
     const terms = normalize(deferredQuery).trim().split(/\s+/).filter(Boolean);
-    const activeSpecs = SPEC_FILTERS.filter(({ field }) => selectedSpecs[field]?.length);
+    const activeSpecs = Object.entries(selectedSpecs).filter(([, values]) => values.length > 0);
     const filtered = categoryEntries.filter((entry) =>
-      (!selectedBrands.length || selectedBrands.includes(entry.brand)) &&
       (!selectedTypes.length || entry.tags.some((tag) => selectedTypes.includes(tag))) &&
-      activeSpecs.every(({ field }) => selectedSpecs[field]?.includes(specValue(entry.item[field]).toLowerCase())) &&
+      activeSpecs.every(([field, values]) => values.includes(specValue(entry, field).toLowerCase())) &&
       (terms.every((term) => entry.searchText.includes(term)) || (() => {
         // Fallback when the displayed, translated effect type is not already indexed.
         const translatedTags = entry.tags.map((tag) => {
@@ -578,13 +548,13 @@ export default function GearCatalog({
         return terms.every((term) => searchText.includes(term));
       })()));
     return filtered.sort((a, b) => {
-      const releaseOrder = sort === "recent"
-        ? compareGearRelease(a, b)
-        : 0;
-      return releaseOrder || collator.compare(a.brand, b.brand) ||
-        collator.compare(String(a.item.name ?? ""), String(b.item.name ?? ""));
+      const byName = collator.compare(String(a.item.name ?? ""), String(b.item.name ?? ""));
+      const byBrand = collator.compare(a.brand, b.brand);
+      if (sort === "name") return byName || byBrand;
+      if (sort === "nameDescending") return -byName || byBrand;
+      return compareGearRelease(a, b) || byBrand || byName;
     });
-  }, [categoryEntries, deferredQuery, selectedBrands, selectedTypes, selectedSpecs, sort, collator, t]);
+  }, [categoryEntries, deferredQuery, selectedTypes, selectedSpecs, sort, collator, t]);
 
   // Only choose the newest database pedal when opening with an empty sidebar.
   const initialCatalogSelectionDone = useRef(false);
@@ -786,31 +756,22 @@ export default function GearCatalog({
     sameTypeRows, relatedPedals.sameType.length, relatedColumns.sameType
   );
 
-  // Reserve the final slot of a complete grid row for Show More Gear.
-  // ResizeObserver keeps this correct when the responsive column count changes.
-  useLayoutEffect(() => {
-    const element = grid.current;
-    if (!element) return;
-
-    const updateColumns = () => {
-      const template = getComputedStyle(element).gridTemplateColumns.trim();
-      const columns = template ? template.split(/\s+/).length : 1;
-      setGridColumns(Math.max(1, columns));
-    };
-
-    updateColumns();
-    const observer = new ResizeObserver(updateColumns);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [results.length, selected, view]);
-
   const firstVisibleCard = selected && !desktopSidebarMode && !replacement ? coveredCards : 0;
-  const requestedCards = Math.max(0, limit - firstVisibleCard);
-  const fullRowsWithMore = Math.ceil((requestedCards + 1) / gridColumns);
-  const visibleEnd = Math.min(
-    results.length,
-    firstVisibleCard + fullRowsWithMore * gridColumns - 1
-  );
+  const visibleEnd = Math.min(results.length, limit);
+
+  useEffect(() => {
+    const scroller = content.current;
+    if (!scroller || !loadMoreMarker) return;
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      setLimit((current) => current + PAGE_SIZE);
+    }, { root: scroller, rootMargin: "0px 0px 320px 0px" });
+
+    observer.observe(loadMoreMarker);
+    return () => observer.disconnect();
+  }, [loadMoreMarker, visibleEnd]);
 
   const searchSuggestion = useMemo(() => {
     const term = normalize(deferredQuery).trim();
@@ -885,29 +846,31 @@ export default function GearCatalog({
     catalogError,
   ]);
 
-  const isFiltered = Boolean(query.trim() || selectedBrands.length || selectedTypes.length ||
-    Object.values(selectedSpecs).some((values) => values.length > 0));
+  const hasActiveFilters = categories.length > 0 || Object.values(selectedSpecs).some((values) => values.length > 0);
+
+  function resetResults() {
+    if (content.current) content.current.scrollTop = 0;
+    setLimit(PAGE_SIZE);
+  }
 
   function changeCategory(next: GearCategory) {
-    setCategory(next);
-    setBrands([]);
+    if (customOpen) onOpenCustom?.();
+    setCategories(next === "all" ? [] : [next]);
     setTypes([]);
     setSelectedSpecs({});
-    setLimit(PAGE_SIZE);
+    resetResults();
     if (selected) {
       previousCard.current = null;
       setSelected(null);
     }
   }
 
-  function clearFilters() {
-    if (!replacement) setCategory("all");
-    setQuery("");
-    setBrands([]);
-    setTypes([]);
-    setSelectedSpecs({});
-    setLimit(PAGE_SIZE);
-    search.current?.focus();
+  function toggleSpec(field: keyof SpecSelection, value: string) {
+    setSelectedSpecs((current) => ({
+      ...current,
+      [field]: toggleFilterValue(current[field] ?? [], value),
+    }));
+    resetResults();
   }
 
   function renderTypeBadges(pedal: AnyRow) {
@@ -1175,8 +1138,7 @@ export default function GearCatalog({
               </div>
             )}
           </div>
-          <div className={styles.catalogHeader}>
-            <h2 id="myb-gear-filters">{t("gear.filters")}</h2>
+          <div className={styles.catalogHeader} data-desktop-filters={showDesktopFilters ? "" : undefined}>
             <div className={styles.catalogControls}>
               {(!selected || desktopSidebarMode) && (
                 <div className={styles.search}>
@@ -1216,7 +1178,7 @@ export default function GearCatalog({
               )}
               {(!selected || desktopSidebarMode) && (
                 <>
-                  <h2>{t(replacement ? "replacement.choose" : "gear.allGear")}</h2>
+                  {replacement && <h2>{t("replacement.choose")}</h2>}
                   {!replacement && onOpenCustom && (
                     <button
                       type="button"
@@ -1228,54 +1190,79 @@ export default function GearCatalog({
                       {t("sidebar.custom")}
                     </button>
                   )}
+                  {!replacement && !showDesktopFilters && (
+                    <select
+                      className={styles.catalogCategory}
+                      aria-label={t("gear.category")}
+                      value={category}
+                      onChange={(event) => changeCategory(event.target.value as GearCategory)}
+                    >
+                      <option value="all">{t("gear.allCategories")}</option>
+                      {gearKinds.map((kind) => (
+                        <option key={kind} value={kind}>{t(`${kind}Menu.title`)}</option>
+                      ))}
+                    </select>
+                  )}
+                  {showDesktopFilters && (
+                    <div className={styles.catalogSortControl}>
+                      <select className={styles.catalogSort} aria-label={t("gear.sort")} value={sort} onChange={(event) => {
+                        setSort(event.target.value as CatalogSort);
+                        resetResults();
+                      }}>
+                        {SORT_OPTIONS.map((option) => (
+                          <option key={option} value={option}>{t(`gear.catalogSort.${option}`)}</option>
+                        ))}
+                      </select>
+                      <ChevronDown className={styles.catalogSortChevron} size={16} aria-hidden="true" />
+                    </div>
+                  )}
                 </>
               )}
             </div>
           </div>
           {customOpen && customPanel}
-          <div className={styles.catalogLayout} style={customOpen ? { display: "none" } : undefined}>
-            <div className={styles.filters} role="group" aria-labelledby="myb-gear-filters">
-              {!replacement && (
-                <MultiFilter
-                  label={t("gear.category")}
-                  all={t("gear.allCategories")}
-                  options={gearKinds.map((kind) => ({
-                    value: kind,
-                    label: t(`sidebar.${kind}`),
-                  }))}
-                  selected={category === "all" ? [] : [category]}
-                  onChange={(values) =>
-                    changeCategory((values[0] ?? "all") as GearCategory)
-                  }
-                  searchLabel={t("pedalsMenu.searchPlaceholder")}
-                  single
-                  hideSearch
-                />
-              )}
-              <MultiFilter label={t("gear.brand")} all={t("gear.allBrands")}
-                options={brands} selected={selectedBrands} searchLabel={t("pedalsMenu.searchPlaceholder")}
-                onChange={(values) => { setBrands(values); setLimit(PAGE_SIZE); }} />
-              {types.length > 0 && <MultiFilter label={t("pedal.type.label")} all={t("gear.allTypes")}
-                options={types} selected={selectedTypes} searchLabel={t("pedalsMenu.searchPlaceholder")}
-                onChange={(values) => { setTypes(values); setLimit(PAGE_SIZE); }} />}
-              {specOptions.filter(({ options }) => options.length > 0).map(({ field, label, options }) => (
-                <MultiFilter
-                  key={field}
-                  label={label}
-                  all={t("gear.anyValue")}
-                  options={options}
-                  selected={selectedSpecs[field] ?? []}
-                  searchLabel={t("pedalsMenu.searchPlaceholder")}
-                  hideSearch
-                  onChange={(values) => {
-                    setSelectedSpecs((current) => ({ ...current, [field]: values }));
-                    setLimit(PAGE_SIZE);
+          <div className={styles.catalogLayout} data-desktop-filters={showDesktopFilters ? "" : undefined} style={customOpen ? { display: "none" } : undefined}>
+            {showDesktopFilters && (
+              <aside className={styles.catalogFilters} aria-label={t("gear.filters")}>
+                <div className={styles.filterHeader}>
+                  <h3>{t("gear.filters")}</h3>
+                  <button type="button" className={styles.resetCatalogFilters} onClick={() => changeCategory("all")} disabled={!hasActiveFilters}>
+                    {t("gear.reset")}
+                  </button>
+                </div>
+
+                <CatalogFacet
+                  label={t("pedal.type.label")}
+                  options={gearKinds.map((kind) => [kind, t(`${kind}Menu.title`)])}
+                  selected={categories}
+                  initiallyOpen
+                  onToggle={(value) => {
+                    setCategories((current) => toggleFilterValue(current, value as GearKind));
+                    resetResults();
                   }}
                 />
-              ))}
-              {(isFiltered || (!replacement && category !== "all")) && <button type="button" className={styles.reset} onClick={clearFilters}>{t("gear.reset")}</button>}
 
-            </div>
+                {SPEC_FILTERS.map(({ field, options }) => (
+                  <CatalogFacet
+                    key={field}
+                    label={t(`pedal.${field}.label`)}
+                    options={options.map((option) => [option.toLowerCase(), t(`pedal.${field}.${option}`)])}
+                    selected={selectedSpecs[field] ?? []}
+                    onToggle={(value) => toggleSpec(field, value)}
+                  />
+                ))}
+
+                {catalogSpecOptions.map(({ field, label, options }) => options.length > 0 && (
+                  <CatalogFacet
+                    key={field}
+                    label={label}
+                    options={options}
+                    selected={selectedSpecs[field] ?? []}
+                    onToggle={(value) => toggleSpec(field, value)}
+                  />
+                ))}
+              </aside>
+            )}
             <section className={styles.results} aria-label={t("gear.catalog")}>
               {selection && selected && compactPedalDetails && selection.kind === "pedals" && !desktopSidebarMode ? (
                 <div
@@ -1475,10 +1462,10 @@ export default function GearCatalog({
                     </div>
                   ) : (
                     <>
-                      <div ref={grid} className={styles.grid} data-view={view}>
+                      <div ref={grid} className={`${styles.grid} ${styles.catalogGrid}`} data-view={view}>
                         {results.slice(firstVisibleCard, visibleEnd).map(card)}
 
-                        {visibleEnd < results.length && (
+                        {replacement && visibleEnd < results.length && (
                           <button
                             type="button"
                             className={`${styles.card} ${styles.moreCard}`}
@@ -1490,11 +1477,14 @@ export default function GearCatalog({
 
                             <span className={styles.cardText}>
                               <span className={styles.brand}>{t("gear.label")}</span>
-                              <strong>{t(replacement ? "gear.more" : "gear.moreAll")}</strong>
+                              <strong>{t("gear.more")}</strong>
                             </span>
                           </button>
                         )}
                       </div>
+                      {!replacement && !customOpen && visibleEnd < results.length && (
+                        <div ref={setLoadMoreMarker} className={styles.loadMoreMarker} aria-hidden="true" />
+                      )}
                     </>
                   )}
                 </div>

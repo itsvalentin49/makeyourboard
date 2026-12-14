@@ -123,8 +123,8 @@
     color: var(--zinc-400);
 }
 
-.search:focus-within {
-    outline: 1px solid var(--color-blue-600);
+.search:focus-within svg {
+    color: var(--color-zinc-700);
 }
 
 .select {
@@ -204,6 +204,12 @@
     white-space: nowrap;
 }
 
+.resultCount {
+    margin: 0;
+    color: var(--zinc-400);
+    font-size: 12px;
+}
+
 .statusDot {
     flex-shrink: 0;
     width: 8px;
@@ -211,12 +217,13 @@
     border-radius: 50%;
 }
 
-.statusDot[data-status="missing"] {
-    background: var(--zinc-500);
+.statusDot[data-status="pending"] {
+    background: #000;
+    box-shadow: 0 0 0 1px var(--zinc-500, #71717a);
 }
 
-.statusDot[data-status="estimated"] {
-    background: var(--color-yellow-500);
+.statusDot[data-status="reviewed"] {
+    background: var(--color-orange-500, #f97316);
 }
 
 .statusDot[data-status="verified"] {
@@ -328,6 +335,14 @@
             transparent 1.4px);
     background-size: 24px 24px;
     overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.previewArea[data-panning="true"],
+.previewArea[data-panning="true"] .pedalPreview {
+    cursor: grabbing;
 }
 
 .pedalPreview {
@@ -411,7 +426,7 @@
     position: absolute;
     display: block;
     width: max-content;
-    max-width: 110px;
+    max-width: 76px;
     padding: 4px 7px;
     border-radius: 6px;
     background: var(--zinc-950);
@@ -420,7 +435,14 @@
     font-weight: 650;
     line-height: 1.2;
     text-align: center;
+    white-space: pre-line;
     pointer-events: none;
+    box-sizing: border-box;
+}
+
+.markerLabel[data-side="L"],
+.markerLabel[data-side="R"] {
+    max-width: none;
     white-space: nowrap;
 }
 
@@ -446,6 +468,40 @@
     top: calc(100% + 7px);
     left: 50%;
     transform: translateX(-50%);
+}
+
+.markerLabel::after {
+    /* Span the original gap plus any distance added to avoid other labels. */
+    --leader-length: calc(7px + var(--jack-label-offset, 0px));
+    content: "";
+    position: absolute;
+    background: rgb(255 255 255 / 58%);
+}
+
+.markerLabel[data-side="L"]::after,
+.markerLabel[data-side="R"]::after {
+    width: var(--leader-length);
+    height: 1px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.markerLabel[data-side="Top"]::after,
+.markerLabel[data-side="Down"]::after {
+    width: 1px;
+    height: var(--leader-length);
+    left: 50%;
+    transform: translateX(-50%);
+}
+
+.markerLabel[data-side="L"]::after { left: 100%; }
+.markerLabel[data-side="R"]::after { right: 100%; }
+.markerLabel[data-side="Top"]::after { top: 100%; }
+.markerLabel[data-side="Down"]::after { bottom: 100%; }
+
+.marker[data-active="true"] .markerLabel::after,
+.marker:hover .markerLabel::after {
+    background: white;
 }
 
 /* QUICK PRESETS */
@@ -570,6 +626,7 @@
     white-space: nowrap;
 }
 
+.duplicateButton,
 .deleteButton {
     display: flex;
     align-items: center;
@@ -581,10 +638,18 @@
     border: 0;
     border-radius: 7px;
     background: transparent;
-    color: var(--color-red-500);
     cursor: pointer;
 }
 
+.duplicateButton {
+    color: var(--foreground);
+}
+
+.deleteButton {
+    color: var(--color-red-500);
+}
+
+.duplicateButton:hover:not(:disabled),
 .deleteButton:hover:not(:disabled) {
     background: var(--zinc-700);
 }
@@ -1024,6 +1089,7 @@ COMPACT FULLSCREEN LAYOUT
     font-size: 10px;
 }
 
+.duplicateButton,
 .deleteButton {
     width: 26px;
     height: 26px;
@@ -1412,6 +1478,10 @@ SCROLLBARS
     color-scheme: light;
 }
 
+.root .search input:focus-visible {
+    outline: none;
+}
+
 .root .search input {
     background: transparent;
     color: var(--color-zinc-950) !important;
@@ -1426,14 +1496,6 @@ SCROLLBARS
 .root .select option {
     background: var(--color-white, white);
     color: var(--color-zinc-950);
-}
-
-.statusDot[data-status="unverified"] {
-    background: var(--zinc-500);
-}
-
-.statusDot[data-status="verified"] {
-    background: var(--color-green-500);
 }
 
 .settingsPanel .footerRight {
@@ -1456,8 +1518,15 @@ SCROLLBARS
     margin-top: 0;
 }
 
-.secondaryButton[data-success="true"] {
+.secondaryButton[data-success="true"],
+.primaryButton[data-success="true"],
+.primaryButton[data-success="true"]:hover:not(:disabled) {
     color: var(--color-green-500);
+}
+
+.primaryButton[data-success="true"],
+.primaryButton[data-success="true"]:hover:not(:disabled) {
+    background: var(--zinc-800);
 }
 
 .connectorHeaderActions {
@@ -1557,8 +1626,46 @@ SCROLLBARS
     min-width: 130px;
 }
 
-/* Multifunction marker labels */
 
-.markerLabel {
-    max-width: none;
+/* =========================================
+   CONNECTOR EDITOR — FOUR COLUMN LAYOUT
+   ========================================= */
+
+.properties {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+}
+
+/* Title */
+.properties>h3 {
+    grid-column: 1 / -1;
+    order: 0;
+}
+
+/* Function, Physical format, Channel, Side */
+.properties>label:nth-of-type(-n + 4) {
+    grid-column: auto;
+    order: 1;
+    min-width: 0;
+}
+
+/* Additional functions */
+.properties>.additionalFunctions {
+    grid-column: 1 / -1;
+    order: 2;
+}
+
+/* Position */
+.properties>label:nth-of-type(5) {
+    grid-column: 1 / -1;
+    order: 3;
+}
+
+/* Smaller screens */
+@media (max-width: 850px) {
+    .properties {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

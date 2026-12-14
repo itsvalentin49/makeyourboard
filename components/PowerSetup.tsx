@@ -141,9 +141,11 @@ export default function PowerSetup({
         <>
 
           {!powerUnits.length && (
-            <p className={`m-0 text-[11px] ${muted}`}>
-              {tr("addSupply")}
-            </p>
+            <div className={cardClass}>
+              <p className={`m-0 text-[12px] ${muted}`}>
+                {tr("addSupply")}
+              </p>
+            </div>
           )}
 
           {!powerUnits.length && plan.unsupported.length > 0 && (

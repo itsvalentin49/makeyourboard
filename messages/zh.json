@@ -42,6 +42,11 @@
     "allBrands": "所有品牌",
     "allTypes": "所有类型",
     "sort": "排序方式",
+    "catalogSort": {
+      "recent": "新品优先",
+      "name": "按字母顺序（A–Z）",
+      "nameDescending": "按字母顺序（Z–A）"
+    },
     "alphabetical": "按品牌 A–Z",
     "newestFirst": "最新发布优先",
     "reset": "清除筛选",
@@ -170,6 +175,7 @@
       "Digital": "数字",
       "Analog": "模拟",
       "Hybrid": "混合",
+      "Switchable": "可切换",
       "N/A": "不适用"
     },
     "bypass": {
@@ -441,6 +447,12 @@
     "signalRouting": "信号路由",
     "enoughSpace": "空间充足",
     "tooClose": "距离过近",
+    "routeBlocked": "没有空间走线。请拉开效果器的距离，或选择其他接口。",
+    "connectHint": "要连接两个效果器，先点击彩色圆点 {dot} 再点击高亮圆点 {target}",
+    "replaceConnectionHint": "如果其中一个圆点已连接线缆，该线缆会被替换 {selected}",
+    "disconnectHint": "要移除连接，先选择一个圆点，再点击 {disconnect}",
+    "clearRouting": "清除所有连接",
+    "resetRouting": "应用推荐信号路径",
     "signalRoutingDescription": "可视化效果器之间的音频信号路径。",
     "empty": "在效果器板上添加效果器以显示信号链。"
   },

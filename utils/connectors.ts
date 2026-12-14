@@ -9,7 +9,9 @@ export const CONNECTOR_TYPES = [
     "send",
     "return",
     "direct_output",
+    "tuner_output",
     "balanced_output",
+    "xlr_input",
     "xlr_output",
     "headphones",
     "aux_input",
@@ -19,6 +21,8 @@ export const CONNECTOR_TYPES = [
     "tap_tempo",
     "control_input",
     "control_output",
+    "cv_input",
+    "cv_output",
     "midi_input",
     "midi_output",
     "midi_thru",
@@ -110,7 +114,9 @@ export const CONNECTOR_LABELS: Record<
     send: "Send",
     return: "Return",
     direct_output: "Direct Out",
+    tuner_output: "Tuner",
     balanced_output: "Balanced Out",
+    xlr_input: "XLR In",
     xlr_output: "XLR Out",
     headphones: "Phones",
     aux_input: "AUX In",
@@ -120,14 +126,16 @@ export const CONNECTOR_LABELS: Record<
     tap_tempo: "Tap",
     control_input: "CTL In",
     control_output: "CTL Out",
+    cv_input: "CV In",
+    cv_output: "CV Out",
     midi_input: "MIDI In",
     midi_output: "MIDI Out",
     midi_thru: "MIDI Thru",
     usb: "USB",
     spdif_input: "S/PDIF In",
     spdif_output: "S/PDIF Out",
-    power_input: "Power",
-    power_output: "Power Out",
+    power_input: "DC In",
+    power_output: "DC Out",
     other: "Other",
 };
 
@@ -152,7 +160,9 @@ export function getConnectorFamily(
         case "send":
         case "return":
         case "direct_output":
+        case "tuner_output":
         case "balanced_output":
+        case "xlr_input":
         case "xlr_output":
         case "headphones":
         case "aux_input":
@@ -164,6 +174,8 @@ export function getConnectorFamily(
         case "tap_tempo":
         case "control_input":
         case "control_output":
+        case "cv_input":
+        case "cv_output":
             return "control";
 
         case "midi_input":
@@ -194,6 +206,7 @@ export function getConnectorColor(
 ): string {
     switch (type) {
         case "input":
+        case "xlr_input":
         case "return":
         case "aux_input":
             return "var(--color-blue-500)";
@@ -201,6 +214,7 @@ export function getConnectorColor(
         case "output":
         case "send":
         case "direct_output":
+        case "tuner_output":
         case "balanced_output":
         case "xlr_output":
         case "headphones":
@@ -212,6 +226,8 @@ export function getConnectorColor(
         case "tap_tempo":
         case "control_input":
         case "control_output":
+        case "cv_input":
+        case "cv_output":
             return "var(--color-purple-500)";
 
         case "midi_input":
@@ -241,6 +257,7 @@ export function getDefaultConnectorFormat(
         case "send":
         case "return":
         case "direct_output":
+        case "tuner_output":
             return "TS_635";
 
         case "expression_input":
@@ -249,11 +266,14 @@ export function getDefaultConnectorFormat(
         case "tap_tempo":
         case "control_input":
         case "control_output":
+        case "cv_input":
+        case "cv_output":
         case "headphones":
             return "TRS_635";
         case "aux_input":
             return "TRS_35";
         case "balanced_output":
+        case "xlr_input":
         case "xlr_output":
             return "XLR";
 
@@ -281,6 +301,22 @@ export function getDefaultConnectorFormat(
 /* =========================================================
    AUTOMATIC LABEL
    ========================================================= */
+
+export function getCompactConnectorLabel(label: string): string {
+    const words = label.trim().split(/\s+/);
+    if (words.length < 2) return words[0];
+
+    let lines = [words[0], words.slice(1).join(" ")];
+    for (let split = 2; split < words.length; split++) {
+        const first = words.slice(0, split).join(" ");
+        const second = words.slice(split).join(" ");
+        if (Math.max(first.length, second.length) < Math.max(...lines.map(line => line.length))) {
+            lines = [first, second];
+        }
+    }
+
+    return lines.join("\n");
+}
 
 export function getConnectorLabel(
     type: ConnectorType,
@@ -448,7 +484,7 @@ export function getAudioInputs(
     connectors: PedalConnector[]
 ): PedalConnector[] {
     return connectors.filter(
-        connector => connector.type === "input"
+        connector => connector.type === "input" || connector.type === "xlr_input"
     );
 }
 
@@ -551,7 +587,29 @@ export function parseConnectors(
         return null;
     }
 
-    return value;
+    return value.map(connector => {
+        const type = connector.type === "input" &&
+            (connector.format === "XLR" || connector.format === "XLR_TRS_COMBO")
+            ? "xlr_input"
+            : connector.type;
+        let label = connector.label;
+
+        if (type === "tuner_output") {
+            label = label.replace(/^Tuner Out(?=\s|$)/, "Tuner");
+        } else if (type === "xlr_input") {
+            label = label.replace(/^In(?=\s|$)/, CONNECTOR_LABELS.xlr_input);
+        }
+
+        const types = [type, ...(connector.alternateTypes ?? [])];
+        if (types.includes("power_input")) {
+            label = label.replace(/(^| \/ )Power(?:\s+In)?(?=(?: \d+)?(?: L| R| Stereo)?(?: \/ |$))/gi, `$1${CONNECTOR_LABELS.power_input}`);
+        }
+        if (types.includes("power_output")) {
+            label = label.replace(/(^| \/ )Power Out(?=(?: \d+)?(?: L| R| Stereo)?(?: \/ |$))/g, `$1${CONNECTOR_LABELS.power_output}`);
+        }
+
+        return { ...connector, type, label };
+    });
 }
 
 /* =========================================================

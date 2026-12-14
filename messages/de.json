@@ -42,6 +42,11 @@
     "allBrands": "Alle Marken",
     "allTypes": "Alle Typen",
     "sort": "Sortieren nach",
+    "catalogSort": {
+      "recent": "Neue Produkte zuerst",
+      "name": "Alphabetisch (A–Z)",
+      "nameDescending": "Alphabetisch (Z–A)"
+    },
     "alphabetical": "Marke A–Z",
     "newestFirst": "Neueste zuerst",
     "reset": "Filter zurücksetzen",
@@ -170,6 +175,7 @@
       "Digital": "Digital",
       "Analog": "Analog",
       "Hybrid": "Hybrid",
+      "Switchable": "Umschaltbar",
       "N/A": "N/A"
     },
     "bypass": {
@@ -441,6 +447,12 @@
     "signalRouting": "Signalführung",
     "enoughSpace": "Genug Platz",
     "tooClose": "Zu nah",
+    "routeBlocked": "Kein Platz für dieses Kabel. Verschiebe die Pedale oder wähle eine andere Buchse.",
+    "connectHint": "Klicke zum Verbinden zweier Pedale auf einen farbigen Punkt {dot} und dann auf einen markierten Punkt {target}",
+    "replaceConnectionHint": "Ist an einem dieser Punkte bereits ein Kabel angeschlossen, wird es ersetzt {selected}",
+    "disconnectHint": "Wähle zum Entfernen einer Verbindung einen Punkt aus und klicke dann auf {disconnect}",
+    "clearRouting": "Alle Verbindungen löschen",
+    "resetRouting": "Empfohlenes Routing anwenden",
     "signalRoutingDescription": "Visualisiere den Audiosignalweg zwischen deinen Pedalen.",
     "empty": "Füge Pedale zum Pedalboard hinzu, um die Signalkette anzuzeigen."
   },

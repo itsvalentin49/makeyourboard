@@ -50,6 +50,7 @@ async function fetchPedals(): Promise<CalibrationPedal[]> {
             connectors_verified: Boolean(
                 row.connectors_verified
             ),
+            year: row.year ?? null,
         }));
 
         allPedals.push(...rows);

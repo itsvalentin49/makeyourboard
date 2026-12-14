@@ -42,6 +42,11 @@
     "allBrands": "All brands",
     "allTypes": "All types",
     "sort": "Sort by",
+    "catalogSort": {
+      "recent": "Newest products first",
+      "name": "Alphabetical order (A–Z)",
+      "nameDescending": "Alphabetical order (Z–A)"
+    },
     "alphabetical": "Brand A–Z",
     "newestFirst": "New Releases",
     "reset": "Clear filters",
@@ -170,6 +175,7 @@
       "Digital": "Digital",
       "Analog": "Analog",
       "Hybrid": "Hybrid",
+      "Switchable": "Switchable",
       "N/A": "N/A"
     },
     "bypass": {
@@ -444,6 +450,12 @@
     "signalRouting": "Signal Routing",
     "enoughSpace": "Enough space",
     "tooClose": "Too close",
+    "routeBlocked": "There is no room for this cable. Move the pedals apart or try another jack.",
+    "connectHint": "To connect two pedals, click a colored dot {dot} then a highlighted dot {target}",
+    "replaceConnectionHint": "If a cable is already connected to one of these dots, it is replaced {selected}",
+    "disconnectHint": "To remove a connection, select a dot then click {disconnect}",
+    "clearRouting": "Clear all connections",
+    "resetRouting": "Apply recommended routing",
     "signalRoutingDescription": "Visualize the audio signal path between your pedals."
   },
   "help": {

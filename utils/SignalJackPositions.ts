@@ -16,6 +16,15 @@ type Size = {
     h: number;
 };
 
+export type JackImagePlacement = {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    naturalWidth: number;
+    naturalHeight: number;
+};
+
 type JackKind = "input" | "output";
 
 /* =========================================================
@@ -54,16 +63,32 @@ export function getSignalConnectors(
 export function resolveConnectorPosition(
     pedal: AnyRow,
     size: Size,
-    connector: PedalConnector
+    connector: PedalConnector,
+    image?: JackImagePlacement
 ): Jack {
-    const geometry = getRotatedConnectorPoint(
-        connector,
-        Number(pedal.x),
-        Number(pedal.y),
-        size.w,
-        size.h,
-        Number(pedal.rotation) || 0
-    );
+    const rotation = Number(pedal.rotation) || 0;
+    let centerX = Number(pedal.x);
+    let centerY = Number(pedal.y);
+    let width = size.w;
+    let height = size.h;
+
+    if (image && image.naturalWidth > 0 && image.naturalHeight > 0) {
+        // The editor places markers on a centered preview with object-fit: contain.
+        // Map that frame onto the bitmap that PedalImage drew around the enclosure.
+        const previewScale = Math.min(size.w / image.naturalWidth, size.h / image.naturalHeight);
+        width = size.w / (image.naturalWidth * previewScale) * image.width;
+        height = size.h / (image.naturalHeight * previewScale) * image.height;
+
+        const offsetX = image.x + image.width / 2;
+        const offsetY = image.y + image.height / 2;
+        const angle = rotation * Math.PI / 180;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        centerX += offsetX * cos - offsetY * sin;
+        centerY += offsetX * sin + offsetY * cos;
+    }
+
+    const geometry = getRotatedConnectorPoint(connector, centerX, centerY, width, height, rotation);
 
     const clean = (value: number) =>
         Math.abs(value) < 1e-8 ? 0 : value;

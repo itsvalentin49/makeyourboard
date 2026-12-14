@@ -1,0 +1,113 @@
+[
+  {
+    "table": "pedals",
+    "items": [
+      {
+        "id": 23992,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/wayhuge-smalls-green-rhino-wm24-v2.webp",
+        "thumbnail": null,
+        "width": 61,
+        "depth": 104
+      },
+      {
+        "id": 23993,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/neural-dsp-nano-cortex-black-v2.webp",
+        "thumbnail": null,
+        "width": 144,
+        "depth": 103
+      },
+      {
+        "id": 23994,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/neural-dsp-quad-cortex-black-v2.webp",
+        "thumbnail": null,
+        "width": 290,
+        "depth": 191
+      },
+      {
+        "id": 23995,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/walrus-audio-meraki-bf26-v2.webp",
+        "thumbnail": null,
+        "width": 126,
+        "depth": 160
+      },
+      {
+        "id": 23996,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/walrus-audio-highpoint-bf26-v2.webp",
+        "thumbnail": null,
+        "width": 126,
+        "depth": 160
+      },
+      {
+        "id": 23997,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-sft-sweetwater-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 23998,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-epoch-boost-sweetwater-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 23999,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/catalinbread-topanga-burnside-sweetwater-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24000,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/pedal-pawn-peace-dial-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24001,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/deathbyaudio-fuzz-war-mini-v2.webp",
+        "thumbnail": null,
+        "width": 58,
+        "depth": 75
+      },
+      {
+        "id": 24002,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/rodenberg-luke-overdrive-mk2-v2.webp",
+        "thumbnail": null,
+        "width": 60,
+        "depth": 112
+      },
+      {
+        "id": 24003,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/third-man-hardware-roto-trem-v2.webp",
+        "thumbnail": null,
+        "width": 91,
+        "depth": 135
+      },
+      {
+        "id": 24004,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/lovetone-doppelganger-v2.webp",
+        "thumbnail": null,
+        "width": 128,
+        "depth": 154
+      },
+      {
+        "id": 24005,
+        "image": "https://vvnzdxvjfexagllltueu.supabase.co/storage/v1/object/public/pedals/lovetone-meatball2-v2.webp",
+        "thumbnail": null,
+        "width": 128,
+        "depth": 154
+      }
+    ]
+  },
+  {
+    "table": "power",
+    "items": []
+  },
+  {
+    "table": "boards",
+    "items": []
+  }
+]
