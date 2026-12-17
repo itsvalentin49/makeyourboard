@@ -20,6 +20,7 @@
     "searchAll": "Cerca…",
     "openAll": "Apri la libreria della strumentazione",
     "category": "Categoria",
+    "effectType": "Tipo di effetto",
     "allCategories": "Tutti",
     "loadingAll": "Caricamento della libreria…",
     "loadError": "Impossibile caricare parte della strumentazione.",
@@ -256,7 +257,7 @@
     "resources": "Risorse",
     "project": "Il progetto",
     "instagramDescription": "Segui le ultime novità.",
-    "supportProject": "Sostieni MakeYourBoard",
+    "supportProject": "Sostieni",
     "documentationDescription": "Scopri come usare MakeYourBoard.",
     "contactDescription": "Hai una domanda, un’idea o un problema da segnalare?",
     "supportDescription": "Grazie per il tuo aiuto!"

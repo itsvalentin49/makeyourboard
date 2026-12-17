@@ -18,6 +18,7 @@
     "searchAll": "Search…",
     "openAll": "Open the gear library",
     "category": "Category",
+    "effectType": "Effect Type",
     "allCategories": "All",
     "loadingAll": "Loading the gear library…",
     "loadError": "Some gear could not be loaded.",
@@ -256,7 +257,7 @@
     "resources": "Resources",
     "project": "The project",
     "instagramDescription": "Follow the latest updates.",
-    "supportProject": "Support MakeYourBoard",
+    "supportProject": "Support",
     "documentationDescription": "Learn how to use MakeYourBoard.",
     "contactDescription": "Have a question, an idea or a bug to report?",
     "supportDescription": "Thanks for the helping hand!"

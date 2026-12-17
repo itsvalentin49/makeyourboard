@@ -3202,6 +3202,13 @@
   border: 0;
 }
 
+.facetOptions[data-scrollable] {
+  max-height: 220px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 .facetOption {
   display: flex;
   align-items: center;
@@ -3403,10 +3410,11 @@
 }
 
 .catalogGrid .cardText strong {
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .catalogGrid .brand {
+  font-size: 11px;
   text-transform: uppercase;
 }
 
@@ -3415,13 +3423,14 @@
 }
 
 @media (max-width: 760px) {
+
   .catalogControls,
   .catalogControls:not(:has(> h2)) {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
   }
 
-  .catalogControls > h2 {
+  .catalogControls>h2 {
     grid-column: 1 / -1;
     white-space: normal;
   }

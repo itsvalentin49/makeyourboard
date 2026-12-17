@@ -20,6 +20,7 @@
     "searchAll": "Rechercher…",
     "openAll": "Ouvrir la bibliothèque de matériel",
     "category": "Catégorie",
+    "effectType": "Type d’effet",
     "allCategories": "Tout",
     "loadingAll": "Chargement de la bibliothèque…",
     "loadError": "Une partie du matériel n’a pas pu être chargée.",
@@ -257,7 +258,7 @@
     "resources": "Ressources",
     "project": "Le projet",
     "instagramDescription": "Suivez les dernières nouveautés.",
-    "supportProject": "Soutenir MakeYourBoard",
+    "supportProject": "Soutenir",
     "documentationDescription": "Découvrez comment utiliser MakeYourBoard.",
     "contactDescription": "Une question, une idée ou un bug à signaler ?",
     "supportDescription": "Merci pour le coup de pouce !"

@@ -20,6 +20,7 @@
     "searchAll": "Pesquisar…",
     "openAll": "Abrir a biblioteca de equipamento",
     "category": "Categoria",
+    "effectType": "Tipo de efeito",
     "allCategories": "Tudo",
     "loadingAll": "A carregar a biblioteca de equipamento…",
     "loadError": "Não foi possível carregar parte do equipamento.",
@@ -256,7 +257,7 @@
     "resources": "Recursos",
     "project": "O projeto",
     "instagramDescription": "Segue as últimas novidades.",
-    "supportProject": "Apoiar o MakeYourBoard",
+    "supportProject": "Apoiar",
     "documentationDescription": "Descobre como usar o MakeYourBoard.",
     "contactDescription": "Tens uma pergunta, uma ideia ou um erro a comunicar?",
     "supportDescription": "Obrigado pela ajuda!"

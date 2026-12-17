@@ -20,6 +20,7 @@
     "searchAll": "Buscar…",
     "openAll": "Abrir la biblioteca de equipos",
     "category": "Categoría",
+    "effectType": "Tipo de efecto",
     "allCategories": "Todo",
     "loadingAll": "Cargando la biblioteca de equipos…",
     "loadError": "No se pudo cargar parte del equipo.",
@@ -256,7 +257,7 @@
     "resources": "Recursos",
     "project": "El proyecto",
     "instagramDescription": "Sigue las últimas novedades.",
-    "supportProject": "Apoyar MakeYourBoard",
+    "supportProject": "Apoyar",
     "documentationDescription": "Descubre cómo usar MakeYourBoard.",
     "contactDescription": "¿Tienes una pregunta, una idea o un error que comunicar?",
     "supportDescription": "¡Gracias por echarnos una mano!"

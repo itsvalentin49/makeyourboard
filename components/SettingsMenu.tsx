@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import {
     ChevronDown,
     Sun,
@@ -662,7 +661,6 @@ export default function SettingsMenu({
 }
 .myb-unified-shortcut:hover { background: var(--zinc-800) !important; }
 .myb-unified-shortcut:focus-visible { outline: 2px solid var(--zinc-500); outline-offset: 2px; }
-.myb-unified-support { flex-direction: row; min-height: 34px; padding: 8px; }
             `}</style>
 
             <button
@@ -700,16 +698,23 @@ export default function SettingsMenu({
                         <div className="flex flex-col gap-3">
                             <SettingsContent {...props} placement={placement} />
                             <div className="grid grid-cols-3 gap-2">
-                                <Link href="/docs" onClick={close} className="myb-unified-shortcut" title={props.t("help.documentation")}>
-                                    <img
-                                        src="/logos/notes.webp"
-                                        alt=""
-                                        width={18}
-                                        height={18}
-                                        style={{ objectFit: "contain" }}
-                                    />
-                                    <span>{props.t("help.documentation")}</span>
-                                </Link>
+                                <button
+                                    type="button"
+                                    className="myb-unified-shortcut"
+                                    onClick={() => {
+                                        close();
+                                        openOnboardingTour();
+                                    }}
+                                >
+                                    <img src="/logos/play.webp" alt="" width={18} height={18} style={{ objectFit: "contain" }} />
+                                    <span>{{ en: "Tutorial", fr: "Tutoriel", es: "Tutorial", de: "Tutorial", it: "Tutorial", pt: "Tutorial", zh: "教程" }[props.language]}</span>
+                                </button>
+                                {supportUrl ? (
+                                    <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="myb-unified-shortcut">
+                                        <img src="/logos/heart.webp" alt="" width={18} height={18} style={{ objectFit: "contain" }} />
+                                        <span>{props.t("settings.supportProject")}</span>
+                                    </a>
+                                ) : <div aria-hidden="true" />}
                                 <button type="button" onClick={() => setContactVisible(true)} className="myb-unified-shortcut">
                                     <img
                                         src="/logos/mail.webp"
@@ -720,43 +725,7 @@ export default function SettingsMenu({
                                     />
                                     <span>{props.t("footer.feedback")}</span>
                                 </button>
-                                <a href="https://www.instagram.com/makeyourboard_/" target="_blank" rel="noopener noreferrer" className="myb-unified-shortcut">
-                                    <img src="/logos/instagram.png" alt="" width={18} height={18} style={{ objectFit: "contain" }} />
-                                    <span>Instagram</span>
-                                </a>
                             </div>
-                            <button
-                                type="button"
-                                className="myb-unified-shortcut myb-unified-support"
-                                onClick={() => {
-                                    close();
-                                    openOnboardingTour();
-                                }}
-                            >
-                                <img
-                                    src="/logos/play.webp"
-                                    alt=""
-                                    width={18}
-                                    height={18}
-                                    className="shrink-0"
-                                    style={{ objectFit: "contain" }}
-                                />
-                                <span>{props.t("onboarding.replay")}</span>
-                            </button>
-                            {supportUrl && (
-
-                                <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="myb-unified-shortcut myb-unified-support">
-                                    <img
-                                        src="/logos/heart.webp"
-                                        alt=""
-                                        width={18}
-                                        height={18}
-                                        className="shrink-0"
-                                        style={{ objectFit: "contain" }}
-                                    />
-                                    <span>{props.t("settings.supportProject")}</span>
-                                </a>
-                            )}
                         </div>
                     )}
                 </div>

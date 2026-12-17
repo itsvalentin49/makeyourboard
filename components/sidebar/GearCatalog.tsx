@@ -83,7 +83,7 @@ function levenshteinDistance(a: string, b: string): number {
   return previous[b.length];
 }
 const SPEC_FILTERS = [
-  { field: "circuit", options: ["Analog", "Digital", "Switchable"] },
+  { field: "circuit", options: ["Analog", "Digital"] },
   { field: "bypass", options: ["Buffered Bypass", "True Bypass"] },
 ] as const;
 
@@ -97,6 +97,86 @@ function specValue(entry: GearEntry, field: string) {
   if (text.toUpperCase() === "N/A") return "";
   if (field === "power") return entry.kind === "pedals" ? normalizePedalPower(text) : "";
   return text;
+}
+
+// Keep the original power specification for the product detail. The catalog
+// facet only exposes individual supply voltages and non-voltage power types.
+const COMMON_DC_VOLTAGES = [9, 12, 15, 18, 24, 48];
+
+type PowerVoltage = { min: number; max: number; mode: "DC" | "AC" };
+
+function parseCatalogPower(entry: GearEntry) {
+  const raw = entry.kind === "pedals" && typeof entry.item.power === "string"
+    ? entry.item.power.trim() : "";
+  const text = raw.replace(/[–—−]/g, "-").toUpperCase();
+  const voltages: PowerVoltage[] = [];
+  const other: string[] = [];
+  // A dash represents a continuous range; a slash represents separate voltages.
+  const pattern = /(?<![\d.])(\d+(?:\.\d+)?(?:\s*V?\s*[-/]\s*\d+(?:\.\d+)?)*\s*V)\s*(DC|AC)\b/g;
+  for (const match of text.matchAll(pattern)) {
+    const mode = match[2] as "DC" | "AC";
+    for (const part of match[1].split("/")) {
+      const numbers = (part.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
+      if (!numbers.length) continue;
+      voltages.push({ min: Math.min(...numbers), max: Math.max(...numbers), mode });
+    }
+  }
+  const remainder = text.replace(pattern, "");
+  if (/\bAC\b/.test(remainder)) other.push("AC");
+  if (/\bPASSIVE\b/.test(text)) other.push("Passive");
+  if (/\bBATTER(?:Y|IES)\b/.test(text)) other.push("Battery");
+  if (/\bUSB\b/.test(text)) other.push("USB");
+  if (!voltages.length && !other.length && raw) {
+    const normalized = specValue(entry, "power");
+    if (normalized && normalized.toUpperCase() !== "N/A" && !/\d/.test(normalized)) other.push(normalized);
+  }
+  return { voltages, other };
+}
+
+function matchesCatalogPower(entry: GearEntry, selected: readonly string[]) {
+  const { voltages, other } = parseCatalogPower(entry);
+  return selected.some((option) => {
+    const match = option.match(/^(\d+(?:\.\d+)?)v\s+(dc|ac)$/i);
+    if (!match) return other.some((value) => value.toLowerCase() === option.toLowerCase());
+    const voltage = Number(match[1]);
+    return voltages.some(({ min, max, mode }) =>
+      mode.toLowerCase() === match[2].toLowerCase() && voltage >= min && voltage <= max);
+  });
+}
+
+function catalogPowerOptions(entries: GearEntry[]) {
+  const parsed = entries.map(parseCatalogPower);
+  const dc = new Set(COMMON_DC_VOLTAGES);
+  const ac = new Set<number>();
+  const other = new Set<string>();
+  for (const power of parsed) {
+    for (const value of power.other) other.add(value);
+    for (const range of power.voltages) {
+      // Include unusual voltages when a pedal explicitly supports that value.
+      if (range.min === range.max) (range.mode === "DC" ? dc : ac).add(range.min);
+      else if (range.mode === "AC") { ac.add(range.min); ac.add(range.max); }
+    }
+  }
+  const supported = (voltage: number, mode: "DC" | "AC") => parsed.some(({ voltages }) =>
+    voltages.some((range) => range.mode === mode && voltage >= range.min && voltage <= range.max));
+  return [
+    ...[...dc].sort((a, b) => a - b).filter((v) => supported(v, "DC")).map((v) => `${v}V DC`),
+    ...[...ac].sort((a, b) => a - b).filter((v) => supported(v, "AC")).map((v) => `${v}V AC`),
+    ...[...other].sort((a, b) => a.localeCompare(b)),
+  ];
+}
+
+function matchesSpec(entry: GearEntry, field: string, selected: readonly string[]) {
+  if (field === "power") return matchesCatalogPower(entry, selected);
+  const value = specValue(entry, field).toLowerCase();
+  if (selected.includes(value)) return true;
+  if (field === "circuit" && value === "hybrid") {
+    return selected.includes("analog") || selected.includes("digital");
+  }
+  if (field === "bypass" && value === "switchable") {
+    return selected.includes("buffered bypass") || selected.includes("true bypass");
+  }
+  return false;
 }
 
 function blockImageMenu(event: MouseEvent) {
@@ -216,12 +296,13 @@ function Tu3OfficialDemo({ t }: { t: Props["t"] }) {
   );
 }
 
-function CatalogFacet({ label, options, selected, onToggle, initiallyOpen = false }: {
+function CatalogFacet({ label, options, selected, onToggle, initiallyOpen = false, scrollable = false }: {
   label: string;
   options: ReadonlyArray<readonly [value: string, label: string]>;
   selected: readonly string[];
   onToggle: (value: string) => void;
   initiallyOpen?: boolean;
+  scrollable?: boolean;
 }) {
   return (
     <details className={styles.catalogFacet} open={initiallyOpen}>
@@ -229,7 +310,7 @@ function CatalogFacet({ label, options, selected, onToggle, initiallyOpen = fals
         <span>{label}{selected.length > 0 && <small> ({selected.length})</small>}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </summary>
-      <fieldset className={styles.facetOptions} aria-label={label}>
+      <fieldset className={styles.facetOptions} data-scrollable={scrollable ? "" : undefined} aria-label={label}>
         {options.map(([value, name]) => (
           <label className={styles.facetOption} key={value}>
             <input type="checkbox" checked={selected.includes(value)} onChange={() => onToggle(value)} />
@@ -509,18 +590,33 @@ export default function GearCatalog({
   const types = useMemo(() =>
     [...new Set(categoryEntries.flatMap((entry) => entry.tags))], [categoryEntries]);
 
+  const showEffectFilter = categories.length === 0 || categories.includes("pedals");
+  const effectOptions = useMemo(() => {
+    const tags = new Set<string>();
+    for (const entry of [...catalog, ...newCatalog]) {
+      if (entry.kind !== "pedals") continue;
+      for (const tag of entry.tags) {
+        if (tag.trim() && tag.trim().toUpperCase() !== "N/A") tags.add(tag);
+      }
+    }
+    return [...tags].sort((a, b) => collator.compare(a, b))
+      .map((tag): [string, string] => [tag, tag]);
+  }, [catalog, newCatalog, collator]);
+
   const catalogSpecOptions = useMemo(() => (["power", "origin"] as const).map((field) => {
     const values = new Map<string, string>();
+    if (field === "power") {
+      const options = catalogPowerOptions(displayCatalog).map((raw): [string, string] => [
+        raw.toLowerCase(), formatPedalPower(raw, t) ?? raw,
+      ]);
+      return { field, label: t("pedal.power.label"), options };
+    }
     for (const entry of displayCatalog) {
       const raw = specValue(entry, field);
       const value = raw.toLowerCase();
-      if (value && !values.has(value)) {
-        const label = field === "power" ? formatPedalPower(raw, t) ?? raw : raw;
-        values.set(value, label);
-      }
+      if (value && !values.has(value)) values.set(value, raw);
     }
-    const label = t(field === "power" ? "pedal.power.label" : "pedal.origin");
-    return { field, label, options: [...values].sort((a, b) => collator.compare(a[1], b[1])) };
+    return { field, label: t("pedal.origin"), options: [...values].sort((a, b) => collator.compare(a[1], b[1])) };
   }), [displayCatalog, collator, t]);
 
   const selectedTypes = useMemo(() => {
@@ -535,8 +631,8 @@ export default function GearCatalog({
     const terms = normalize(deferredQuery).trim().split(/\s+/).filter(Boolean);
     const activeSpecs = Object.entries(selectedSpecs).filter(([, values]) => values.length > 0);
     const filtered = categoryEntries.filter((entry) =>
-      (!selectedTypes.length || entry.tags.some((tag) => selectedTypes.includes(tag))) &&
-      activeSpecs.every(([field, values]) => values.includes(specValue(entry, field).toLowerCase())) &&
+      (!selectedTypes.length || (entry.kind === "pedals" && entry.tags.some((tag) => selectedTypes.includes(tag)))) &&
+      activeSpecs.every(([field, values]) => matchesSpec(entry, field, values)) &&
       (terms.every((term) => entry.searchText.includes(term)) || (() => {
         // Fallback when the displayed, translated effect type is not already indexed.
         const translatedTags = entry.tags.map((tag) => {
@@ -846,7 +942,7 @@ export default function GearCatalog({
     catalogError,
   ]);
 
-  const hasActiveFilters = categories.length > 0 || Object.values(selectedSpecs).some((values) => values.length > 0);
+  const hasActiveFilters = categories.length > 0 || selectedTypes.length > 0 || Object.values(selectedSpecs).some((values) => values.length > 0);
 
   function resetResults() {
     if (content.current) content.current.scrollTop = 0;
@@ -1232,15 +1328,30 @@ export default function GearCatalog({
                 </div>
 
                 <CatalogFacet
-                  label={t("pedal.type.label")}
+                  label={t("gear.category")}
                   options={gearKinds.map((kind) => [kind, t(`${kind}Menu.title`)])}
                   selected={categories}
                   initiallyOpen
                   onToggle={(value) => {
-                    setCategories((current) => toggleFilterValue(current, value as GearKind));
+                    const next = toggleFilterValue(categories, value as GearKind);
+                    setCategories(next);
+                    if (next.length > 0 && !next.includes("pedals")) setTypes([]);
                     resetResults();
                   }}
                 />
+
+                {showEffectFilter && effectOptions.length > 0 && (
+                  <CatalogFacet
+                    label={t("gear.effectType")}
+                    options={effectOptions}
+                    selected={selectedTypes}
+                    scrollable
+                    onToggle={(value) => {
+                      setTypes((current) => toggleFilterValue(current ?? [], value));
+                      resetResults();
+                    }}
+                  />
+                )}
 
                 {SPEC_FILTERS.map(({ field, options }) => (
                   <CatalogFacet
